@@ -278,8 +278,8 @@ INSERT INTO "HistoryEvents" ("Id", "Scope", "Period", "Title", "DisplayDate", "Y
     ('mod-001', 'Pasaulis', 'Modernybė', 'Liudvikas XVI kviečia Generalinius Luomus', '1789-05-05', 1789, '1789-05-05'),
     ('mod-002', 'Pasaulis', 'Modernybė', 'Didžioji Prancūzijos Revoliucija', '1789-07-14', 1789, '1789-07-14'),
     ('mod-003', 'Pasaulis', 'Modernybė', 'Žmogaus Teisių Deklaracija', '1789-08-26', 1789, '1789-08-26'),
-    ('mod-004', 'Pasaulis', 'Modernybė', 'Pirmoji Prancūzijos konstitucija', '1791-09-03', 1791, '1791-09-03'),
-    ('mod-005', 'Pasaulis', 'Modernybė', 'Liudviko XVI pabėgimas', '1791-06-21', 1791, '1791-06-21'),
+    ('mod-004', 'Pasaulis', 'Modernybė', 'Liudviko XVI pabėgimas', '1791-06-21', 1791, '1791-06-21'),
+    ('mod-005', 'Pasaulis', 'Modernybė', 'Pirmoji Prancūzijos konstitucija', '1791-09-03', 1791, '1791-09-03'),
     ('mod-006', 'Pasaulis', 'Modernybė', 'Karas su Austrija ir Prūsija', '1792-04-20', 1792, '1792-04-20'),
     ('mod-007', 'Pasaulis', 'Modernybė', 'Liudviko XVI įkalinimas', '1792-08-10', 1792, '1792-08-10'),
     ('mod-008', 'Pasaulis', 'Modernybė', 'Prancūzijos respublikos steigimas', '1792-09-22', 1792, '1792-09-22'),
@@ -925,5 +925,7 @@ INSERT INTO "HistoryEvents" ("Id", "Scope", "Period", "Title", "DisplayDate", "Y
     ('mod-509', 'Lietuva', 'Modernybė', 'Belovežo susitarimų pasirašymas ir galutinis SSRS žlugimas (Lietuvos visiško suvereniteto įtvirtinimas regione)', '1991-12-08', 1991, '1991-12-08'),
     ('mod-510', 'Lietuva', 'Modernybė', 'SSRS vėliavos nuleidimas Kremliuje (galutinė sovietinės imperijos pabaiga)', '1991-12-25', 1991, '1991-12-25')
 ON CONFLICT ("Id") DO NOTHING;
+
+SELECT COUNT(*) AS history_count FROM public."HistoryEvents";
 
 COMMIT;
