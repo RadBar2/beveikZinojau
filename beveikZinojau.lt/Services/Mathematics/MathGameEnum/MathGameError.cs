@@ -1,21 +1,18 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace beveikZinojau.lt.Services.Mathematics.MathGameEnum
+namespace beveikZinojau.lt.Services.Mathematics.MathGameEnum;
+
+public enum MathGameError
 {
-    public enum MathGameError
-    {
-        None,
-        SessionNotFound,
-        PlayerNotFound,
-        QuestionNotFound,
-        WrongSession,
-        MissingAnswer,
-        InvalidAnswer,
-        AlreadyAnswered,
-        RoundNotFinished
-    }
-
-
+    None,
+    SessionNotFound,
+    PlayerNotFound,
+    QuestionNotFound,
+    WrongSession,
+    MissingAnswer,
+    InvalidAnswer,
+    AlreadyAnswered,
+    RoundNotFinished
 }

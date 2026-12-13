@@ -1,18 +1,19 @@
 using beveikZinojau.lt.Data;
-using beveikZinojau.lt.Services.Mathematics;
+using beveikZinojau.lt.Data.DBClasses;
+using beveikZinojau.lt.Extensions;
+using beveikZinojau.lt.GameRoom;
 using beveikZinojau.lt.Services;
+using beveikZinojau.lt.Services.Accentuation;
+using beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
+using beveikZinojau.lt.Services.Geography;
+using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
+using beveikZinojau.lt.Services.History;
+using beveikZinojau.lt.Services.History.HistoryGameInterfaces;
+using beveikZinojau.lt.Services.Mathematics;
+using beveikZinojau.lt.Services.Mathematics.MathGameInterfaces;
+using beveikZinojau.lt.Services.ServiceInterfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using beveikZinojau.lt.Extensions;
-using beveikZinojau.lt.Services.Geography;
-using beveikZinojau.lt.Services.History;
-using beveikZinojau.lt.Services.Accentuation;
-using beveikZinojau.lt.Data.DBClasses;
-using beveikZinojau.lt.Services.Mathematics.MathGameInterfaces;
-using beveikZinojau.lt.Services.History.HistoryGameInterfaces;
-using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
-using beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
-using beveikZinojau.lt.Services.ServiceInterfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -54,7 +55,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 // Container services
 builder.Services.AddControllers();
-builder.Services.AddScoped<IGameResultService,GameResultService>();
+builder.Services.AddScoped<IGameResultService, GameResultService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddSignalR();
@@ -78,17 +79,17 @@ builder.Services.AddCors(options =>
 builder.Services.AddMemoryCache();
 
 builder.Services.AddScoped<ICountryRepository, DbCountryRepository>();
-builder.Services.AddSingleton<IGeoQuestionGenerator,GeoQuestionGenerator>();
-builder.Services.AddScoped<IGeoSessionService,GeoSessionService>();
-builder.Services.AddScoped<IGeoQuestionService,GeoQuestionService>();
-builder.Services.AddScoped<IGeoAnswerService,GeoAnswerService>();
-builder.Services.AddScoped<IGeoResultService,GeoResultService>();
+builder.Services.AddSingleton<IGeoQuestionGenerator, GeoQuestionGenerator>();
+builder.Services.AddScoped<IGeoSessionService, GeoSessionService>();
+builder.Services.AddScoped<IGeoQuestionService, GeoQuestionService>();
+builder.Services.AddScoped<IGeoAnswerService, GeoAnswerService>();
+builder.Services.AddScoped<IGeoResultService, GeoResultService>();
 
-builder.Services.AddSingleton<IMathQuestionGenerator,MathQuestionGenerator>();
+builder.Services.AddSingleton<IMathQuestionGenerator, MathQuestionGenerator>();
 builder.Services.AddScoped<IMathGameService, MathGameService>();
 
 builder.Services.AddScoped<IHistoryRepository, DbHistoryRepository>();
-builder.Services.AddSingleton<IHistoryQuestionGenerator,HistoryQuestionGenerator>();
+builder.Services.AddSingleton<IHistoryQuestionGenerator, HistoryQuestionGenerator>();
 builder.Services.AddScoped<IHistoryGameService, HistoryGameService>();
 
 // Accentuation services

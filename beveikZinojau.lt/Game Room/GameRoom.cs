@@ -1,3 +1,5 @@
+namespace beveikZinojau.lt.GameRoom;
+
 public class GameRoom
 {
     private readonly object _sync = new();

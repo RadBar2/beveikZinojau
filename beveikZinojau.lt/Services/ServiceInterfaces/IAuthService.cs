@@ -1,11 +1,10 @@
-﻿using beveikZinojau.lt.Services.ServiceHelpers.Authentication;
+using beveikZinojau.lt.Services.ServiceHelpers.Authentication;
 
-namespace beveikZinojau.lt.Services.ServiceInterfaces
+namespace beveikZinojau.lt.Services.ServiceInterfaces;
+
+public interface IAuthService
 {
-    public interface IAuthService
-    {
-        Task<AuthResponse> Login(LoginRequest request);
-        Task Logout();
-        Task<AuthResponse> Register(RegisterRequest request);
-    }
+    Task<AuthResponse> Login(LoginRequest request);
+    Task Logout();
+    Task<AuthResponse> Register(RegisterRequest request);
 }
