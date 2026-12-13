@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  prepareMultiplayerRound,
+  completeMultiplayerRound,
+} from "../games/multiplayerRounds";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 // A round where the player types the answer instead of picking an option.
@@ -48,13 +52,19 @@ export default function InRoundTyped({
   apiPath,
   questionCount,
   questionTypes,
+  seed,
   isMultiplayer = false,
+  roomCode,
+  onAbort,
   onBack,
 }: {
   apiPath: string;
   questionCount: number;
   questionTypes: string[];
+  seed?: number | null;
   isMultiplayer?: boolean;
+  roomCode?: string | null;
+  onAbort?: () => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -68,6 +78,7 @@ export default function InRoundTyped({
   const [now, setNow] = useState(() => Date.now());
   const [streak, setStreak] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const timeoutSent = useRef<string | null>(null);
 
   // Re-render four times a second while a question is waiting for an answer
   useEffect(() => {
@@ -76,9 +87,9 @@ export default function InRoundTyped({
     return () => clearInterval(id);
   }, [question, answer]);
 
-  function startTimer(q: Question) {
+  function startTimer(sharedDeadline: number) {
     setNow(Date.now());
-    setDeadline(Date.now() + q.timeLimitSeconds * 1000);
+    setDeadline(sharedDeadline);
   }
 
   const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -96,17 +107,26 @@ export default function InRoundTyped({
         const s = await api<Session>(`${apiPath}/session`, {
           questionCount,
           questionTypes,
+          seed,
           isMultiplayer,
         });
+        if (!active) return;
         const q = await api<Question>(
           `${apiPath}/session/${s.sessionId}/questions`,
           {},
+        );
+        if (!active) return;
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          s,
+          q,
         );
         if (active) {
           setSession(s);
           setStreak(0);
           setQuestion(q);
-          startTimer(q);
+          startTimer(sharedDeadline);
         }
       } catch (e) {
         if (active) setError(String(e));
@@ -117,36 +137,55 @@ export default function InRoundTyped({
     return () => {
       active = false;
     };
-  }, [apiPath, questionCount, questionTypes, isMultiplayer]);
+  }, [apiPath, questionCount, questionTypes, seed, isMultiplayer, roomCode]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault(); // stop the browser from reloading the page
-    if (!session || !question || answer || busy || !text.trim()) return;
+  const submitAnswer = useCallback(
+    async (skip = false) => {
+      if (!session || !question || answer || busy || (!skip && !text.trim()))
+        return;
+      setBusy(true);
+      setError("");
+      try {
+        const checked = await api<Answer>(
+          `${apiPath}/session/${session.sessionId}/answer`,
+          {
+            questionId: question.questionId,
+            playerId: session.playerId,
+            answer: skip ? null : text,
+            skip,
+          },
+        );
+
+        setAnswer(checked);
+        setStreak(checked.currentStreak);
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [session, question, answer, busy, text, apiPath],
+  );
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (secondsLeft > 0) void submitAnswer();
+  }
+
+  useEffect(() => {
+    if (!question || answer || busy || deadline === 0 || secondsLeft > 0)
+      return;
+    if (timeoutSent.current === question.questionId) return;
+    timeoutSent.current = question.questionId;
+    void submitAnswer(true);
+  }, [question, answer, busy, deadline, secondsLeft, submitAnswer]);
+
+  const next = useCallback(async () => {
+    if (!session || !question || !answer || busy) return;
     setBusy(true);
     setError("");
     try {
-      const checked = await api<Answer>(
-        `${apiPath}/session/${session.sessionId}/answer`,
-        {
-          questionId: question.questionId,
-          playerId: session.playerId,
-          answer: text,
-        },
-      );
-
-      setAnswer(checked);
-      setStreak(checked.currentStreak);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function next() {
-    if (!session || !question || busy) return;
-    setBusy(true);
-    try {
+      await completeMultiplayerRound(roomCode, seed, question.questionNumber);
       const url = `${apiPath}/session/${session.sessionId}`;
 
       if (question.questionNumber === question.totalQuestions) {
@@ -155,8 +194,14 @@ export default function InRoundTyped({
         );
       } else {
         const q = await api<Question>(`${url}/questions`, {});
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          session,
+          q,
+        );
         setQuestion(q);
-        startTimer(q);
+        startTimer(sharedDeadline);
         setText("");
         setAnswer(null);
       }
@@ -165,11 +210,24 @@ export default function InRoundTyped({
     } finally {
       setBusy(false);
     }
-  }
+  }, [session, question, answer, busy, roomCode, seed, apiPath]);
+
+  const autoAdvanced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roomCode || !question || !answer || busy || result) return;
+    if (autoAdvanced.current === question.questionId) return;
+    const timer = setTimeout(() => {
+      autoAdvanced.current = question.questionId;
+      void next();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [roomCode, question, answer, busy, result, next]);
 
   return (
     <main>
-      <button onClick={onBack}>Grįžti į lobby</button>
+      <button onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}>
+        Grįžti į lobby
+      </button>
 
       {error && <p>Klaida: {error}</p>}
 
@@ -205,16 +263,25 @@ export default function InRoundTyped({
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              disabled={!!answer || busy}
+              disabled={!!answer || busy || secondsLeft === 0}
               pattern="-?[0-9]+"
               title="Įrašyk sveikąjį skaičių"
               placeholder="Tavo atsakymas"
               autoComplete="off"
             />
-            <button type="submit" disabled={!!answer || busy || !text.trim()}>
+            <button
+              type="submit"
+              disabled={!!answer || busy || secondsLeft === 0 || !text.trim()}
+            >
               Atsakyti
             </button>
           </form>
+
+          {!answer && secondsLeft === 0 && error && (
+            <button disabled={busy} onClick={() => void submitAnswer(true)}>
+              Bandyti dar kartą
+            </button>
+          )}
 
           {answer && (
             <>
@@ -223,9 +290,13 @@ export default function InRoundTyped({
                 {answer.pointsEarned} points.
               </p>
               <p>Teisingas atsakymas: {answer.correctAnswer}</p>
-              <button disabled={busy} onClick={next}>
-                Toliau
-              </button>
+              {roomCode && !error ? (
+                <p>Laukiama kitų žaidėjų...</p>
+              ) : (
+                <button disabled={busy} onClick={next}>
+                  Toliau
+                </button>
+              )}
             </>
           )}
         </>

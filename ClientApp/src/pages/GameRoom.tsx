@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import connection from "../signalR";
 import AccentuationRound from "./AccentuationRound";
 import HistoryInRound from "./HistoryInRound";
@@ -59,6 +59,8 @@ function GameRoom({
   const [historyPeriod, setHistoryPeriod] = useState("All");
   const [historyDifficulty, setHistoryDifficulty] = useState(1);
   const [seed, setSeed] = useState<number | null>(null);
+  const [roomError, setRoomError] = useState("");
+  const activeSeed = useRef<number | null>(null);
 
   useEffect(() => {
     const handleGameStarted = (
@@ -67,6 +69,8 @@ function GameRoom({
       levels: number[],
       gameSeed: number,
     ) => {
+      activeSeed.current = gameSeed;
+      setRoomError("");
       setQuestionCount(count);
       setSelectedTypes(types);
       setSelectedOperations(types);
@@ -78,10 +82,18 @@ function GameRoom({
       setPlaying(true);
     };
 
+    const handleCancelled = (message: string, cancelledSeed: number) => {
+      if (activeSeed.current !== cancelledSeed) return;
+      activeSeed.current = null;
+      setPlaying(false);
+      setRoomError(message);
+    };
     connection.on("GameStarted", handleGameStarted);
+    connection.on("GameCancelled", handleCancelled);
 
     return () => {
       connection.off("GameStarted", handleGameStarted);
+      connection.off("GameCancelled", handleCancelled);
     };
   }, []);
 
@@ -97,13 +109,17 @@ function GameRoom({
               : [];
       const levels =
         category === "Istorija" ? [historyDifficulty] : selectedLevels;
-      await connection.invoke(
-        "StartGame",
-        roomCode,
-        questionCount,
-        types,
-        levels,
-      );
+      try {
+        await connection.invoke(
+          "StartGame",
+          roomCode,
+          questionCount,
+          types,
+          levels,
+        );
+      } catch (error) {
+        setRoomError(String(error));
+      }
     } else {
       setPlaying(true);
     }
@@ -116,6 +132,9 @@ function GameRoom({
           questionCount={questionCount}
           levels={selectedLevels}
           seed={seed}
+          key={seed ?? "solo"}
+          roomCode={roomCode}
+          onAbort={onLeave}
           isMultiplayer={roomCode !== null}
           onBack={() => setPlaying(false)}
         />
@@ -128,6 +147,10 @@ function GameRoom({
           apiPath="/api/mathquestions"
           questionCount={questionCount}
           questionTypes={selectedOperations}
+          seed={seed}
+          key={seed ?? "solo"}
+          roomCode={roomCode}
+          onAbort={onLeave}
           isMultiplayer={roomCode !== null}
           onBack={() => setPlaying(false)}
         />
@@ -141,6 +164,10 @@ function GameRoom({
           scope={historyScope}
           period={historyPeriod}
           difficulty={historyDifficulty}
+          seed={seed}
+          key={seed ?? "solo"}
+          roomCode={roomCode}
+          onAbort={onLeave}
           isMultiplayer={roomCode !== null}
           onBack={() => setPlaying(false)}
         />
@@ -151,6 +178,10 @@ function GameRoom({
       <InRound
         questionCount={questionCount}
         questionTypes={selectedTypes}
+        seed={seed}
+        key={seed ?? "solo"}
+        roomCode={roomCode}
+        onAbort={onLeave}
         isMultiplayer={roomCode !== null}
         onBack={() => setPlaying(false)}
       />
@@ -171,6 +202,7 @@ function GameRoom({
   return (
     <main className="game-room">
       <h2>{category}</h2>
+      {roomError && <p className="acc-error">{roomError}</p>}
 
       {roomCode && (
         <>

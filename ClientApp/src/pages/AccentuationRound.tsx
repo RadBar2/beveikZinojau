@@ -1,4 +1,8 @@
-import { useEffect, useState } from "react";
+import {
+  prepareMultiplayerRound,
+  completeMultiplayerRound,
+} from "../games/multiplayerRounds";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Session = { sessionId: string; playerId: string };
 
@@ -64,12 +68,16 @@ export default function AccentuationRound({
   levels,
   seed,
   isMultiplayer = false,
+  roomCode,
+  onAbort,
   onBack,
 }: {
   questionCount: number;
   levels: number[];
   seed?: number | null;
   isMultiplayer?: boolean;
+  roomCode?: string | null;
+  onAbort?: () => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -81,6 +89,7 @@ export default function AccentuationRound({
   const [deadline, setDeadline] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [streak, setStreak] = useState(0);
+  const timeoutSent = useRef<string | null>(null);
 
   // Currently selected letter index and accent mark
   const [selectedLetter, setSelectedLetter] = useState<number>(-1);
@@ -92,9 +101,9 @@ export default function AccentuationRound({
     return () => clearInterval(id);
   }, [question, answer]);
 
-  function startTimer(q: Question) {
+  function startTimer(sharedDeadline: number) {
     setNow(Date.now());
-    setDeadline(Date.now() + q.timeLimitSeconds * 1000);
+    setDeadline(sharedDeadline);
   }
 
   const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -110,9 +119,17 @@ export default function AccentuationRound({
           seed,
           isMultiplayer,
         });
+        if (!active) return;
         const q = await api<Question>(
           `/api/accentuation/session/${s.sessionId}/questions`,
           {},
+        );
+        if (!active) return;
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          s,
+          q,
         );
         if (active) {
           setSession(s);
@@ -120,7 +137,7 @@ export default function AccentuationRound({
           setQuestion(q);
           setSelectedLetter(-1);
           setSelectedAccent("LEFT");
-          startTimer(q);
+          startTimer(sharedDeadline);
         }
       } catch (e) {
         if (active) setError(String(e));
@@ -131,11 +148,11 @@ export default function AccentuationRound({
     return () => {
       active = false;
     };
-  }, [questionCount, levels, seed, isMultiplayer]);
+  }, [questionCount, levels, seed, isMultiplayer, roomCode]);
 
   // selects the letter or cycles the accent mark
   function handleLetterClick(index: number) {
-    if (answer || busy) return;
+    if (answer || busy || secondsLeft === 0) return;
 
     if (selectedLetter !== index) {
       setSelectedLetter(index);
@@ -147,33 +164,54 @@ export default function AccentuationRound({
     }
   }
 
-  async function submitAnswer() {
-    if (!session || !question || answer || busy || selectedLetter === -1)
-      return;
-    setBusy(true);
-    try {
-      const checked = await api<Answer>(
-        `/api/accentuation/session/${session.sessionId}/answer`,
-        {
-          questionId: question.questionId,
-          playerId: session.playerId,
-          selectedPosition: selectedLetter,
-          selectedAccentType: selectedAccent,
-        },
-      );
-      setAnswer(checked);
-      setStreak(checked.currentStreak);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const submitAnswer = useCallback(
+    async (skip = false) => {
+      if (
+        !session ||
+        !question ||
+        answer ||
+        busy ||
+        (!skip && selectedLetter === -1)
+      )
+        return;
+      setBusy(true);
+      setError("");
+      try {
+        const checked = await api<Answer>(
+          `/api/accentuation/session/${session.sessionId}/answer`,
+          {
+            questionId: question.questionId,
+            playerId: session.playerId,
+            selectedPosition: skip ? null : selectedLetter,
+            selectedAccentType: skip ? null : selectedAccent,
+            skip,
+          },
+        );
+        setAnswer(checked);
+        setStreak(checked.currentStreak);
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [session, question, answer, busy, selectedLetter, selectedAccent],
+  );
 
-  async function nextQuestion() {
-    if (!session || !question || busy) return;
+  useEffect(() => {
+    if (!question || answer || busy || deadline === 0 || secondsLeft > 0)
+      return;
+    if (timeoutSent.current === question.questionId) return;
+    timeoutSent.current = question.questionId;
+    void submitAnswer(true);
+  }, [question, answer, busy, deadline, secondsLeft, submitAnswer]);
+
+  const nextQuestion = useCallback(async () => {
+    if (!session || !question || !answer || busy) return;
     setBusy(true);
+    setError("");
     try {
+      await completeMultiplayerRound(roomCode, seed, question.questionNumber);
       const url = `/api/accentuation/session/${session.sessionId}`;
 
       if (question.questionNumber === question.totalQuestions) {
@@ -182,18 +220,35 @@ export default function AccentuationRound({
         );
       } else {
         const q = await api<Question>(`${url}/questions`, {});
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          session,
+          q,
+        );
         setQuestion(q);
         setAnswer(null);
         setSelectedLetter(-1);
         setSelectedAccent("LEFT");
-        startTimer(q);
+        startTimer(sharedDeadline);
       }
     } catch (e) {
       setError(String(e));
     } finally {
       setBusy(false);
     }
-  }
+  }, [session, question, answer, busy, roomCode, seed]);
+
+  const autoAdvanced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roomCode || !question || !answer || busy || result) return;
+    if (autoAdvanced.current === question.questionId) return;
+    const timer = setTimeout(() => {
+      autoAdvanced.current = question.questionId;
+      void nextQuestion();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [roomCode, question, answer, busy, result, nextQuestion]);
 
   // Determines what character + accent to display for letter at index i
   function renderLetterText(char: string, index: number): string {
@@ -242,7 +297,10 @@ export default function AccentuationRound({
   return (
     <main className="acc-game-container">
       <div className="acc-top-bar">
-        <button className="acc-back-btn" onClick={onBack}>
+        <button
+          className="acc-back-btn"
+          onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}
+        >
           ← Grįžti į kambarį
         </button>
         {question && !result && (
@@ -324,15 +382,22 @@ export default function AccentuationRound({
             </div>
           )}
 
+          {!answer && secondsLeft === 0 && error && (
+            <button disabled={busy} onClick={() => void submitAnswer(true)}>
+              Bandyti dar kartą
+            </button>
+          )}
           <div className="acc-actions">
             {!answer ? (
               <button
                 className="start-game-button"
-                disabled={selectedLetter === -1 || busy}
-                onClick={submitAnswer}
+                disabled={selectedLetter === -1 || busy || secondsLeft === 0}
+                onClick={() => void submitAnswer()}
               >
                 Tikrinti
               </button>
+            ) : roomCode && !error ? (
+              <p>Laukiama kitų žaidėjų...</p>
             ) : (
               <button
                 className="start-game-button"

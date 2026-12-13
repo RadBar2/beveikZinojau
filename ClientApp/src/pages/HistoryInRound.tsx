@@ -1,3 +1,7 @@
+import {
+  prepareMultiplayerRound,
+  completeMultiplayerRound,
+} from "../games/multiplayerRounds";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Session = { sessionId: string; playerId: string };
@@ -49,14 +53,20 @@ export default function HistoryInRound({
   scope,
   period,
   difficulty,
+  seed,
   isMultiplayer = false,
+  roomCode,
+  onAbort,
   onBack,
 }: {
   questionCount: number;
   scope: string;
   period: string;
   difficulty: number;
+  seed?: number | null;
   isMultiplayer?: boolean;
+  roomCode?: string | null;
+  onAbort?: () => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -77,9 +87,9 @@ export default function HistoryInRound({
     return () => clearInterval(timerId);
   }, [question, answer]);
 
-  function startTimer(nextQuestion: Question) {
+  function startTimer(sharedDeadline: number) {
     setNow(Date.now());
-    setDeadline(Date.now() + nextQuestion.timeLimitSeconds * 1000);
+    setDeadline(sharedDeadline);
   }
 
   const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -96,19 +106,28 @@ export default function HistoryInRound({
             scope,
             period,
             difficulty,
+            seed,
             isMultiplayer,
           },
         );
+        if (!active) return;
         const firstQuestion = await api<Question>(
           `/api/historyquestions/session/${createdSession.sessionId}/questions`,
           {},
+        );
+        if (!active) return;
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          createdSession,
+          firstQuestion,
         );
         if (active) {
           setSession(createdSession);
           setStreak(0);
           setQuestion(firstQuestion);
           setOrderedCards(firstQuestion.cards);
-          startTimer(firstQuestion);
+          startTimer(sharedDeadline);
         }
       } catch (caught) {
         if (active) setError(String(caught));
@@ -119,30 +138,34 @@ export default function HistoryInRound({
     return () => {
       active = false;
     };
-  }, [questionCount, scope, period, difficulty, isMultiplayer]);
+  }, [questionCount, scope, period, difficulty, seed, isMultiplayer, roomCode]);
 
-  const submit = useCallback(async () => {
-    if (!session || !question || answer || busy) return;
+  const submit = useCallback(
+    async (skip = false) => {
+      if (!session || !question || answer || busy) return;
 
-    setBusy(true);
-    setError("");
-    try {
-      const checked = await api<Answer>(
-        `/api/historyquestions/session/${session.sessionId}/answer`,
-        {
-          questionId: question.questionId,
-          playerId: session.playerId,
-          orderedEventIds: orderedCards.map((card) => card.id),
-        },
-      );
-      setAnswer(checked);
-      setStreak(checked.currentStreak);
-    } catch (caught) {
-      setError(String(caught));
-    } finally {
-      setBusy(false);
-    }
-  }, [session, question, answer, busy, orderedCards]);
+      setBusy(true);
+      setError("");
+      try {
+        const checked = await api<Answer>(
+          `/api/historyquestions/session/${session.sessionId}/answer`,
+          {
+            questionId: question.questionId,
+            playerId: session.playerId,
+            orderedEventIds: skip ? [] : orderedCards.map((card) => card.id),
+            skip,
+          },
+        );
+        setAnswer(checked);
+        setStreak(checked.currentStreak);
+      } catch (caught) {
+        setError(String(caught));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [session, question, answer, busy, orderedCards],
+  );
 
   useEffect(() => {
     if (!question || answer || busy || deadline === 0 || secondsLeft > 0)
@@ -150,7 +173,7 @@ export default function HistoryInRound({
     if (timeoutSent.current === question.questionId) return;
 
     timeoutSent.current = question.questionId;
-    void submit();
+    void submit(true);
   }, [question, answer, busy, deadline, secondsLeft, submit]);
 
   function moveCard(index: number, direction: -1 | 1) {
@@ -167,12 +190,13 @@ export default function HistoryInRound({
     });
   }
 
-  async function next() {
-    if (!session || !question || busy) return;
+  const next = useCallback(async () => {
+    if (!session || !question || !answer || busy) return;
 
     setBusy(true);
     setError("");
     try {
+      await completeMultiplayerRound(roomCode, seed, question.questionNumber);
       const sessionUrl = `/api/historyquestions/session/${session.sessionId}`;
       if (question.questionNumber === question.totalQuestions) {
         setResult(
@@ -182,23 +206,42 @@ export default function HistoryInRound({
         );
       } else {
         const nextQuestion = await api<Question>(`${sessionUrl}/questions`, {});
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          session,
+          nextQuestion,
+        );
         setQuestion(nextQuestion);
         setOrderedCards(nextQuestion.cards);
         setAnswer(null);
-        startTimer(nextQuestion);
+        startTimer(sharedDeadline);
       }
     } catch (caught) {
       setError(String(caught));
     } finally {
       setBusy(false);
     }
-  }
+  }, [session, question, answer, busy, roomCode, seed]);
+
+  const autoAdvanced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roomCode || !question || !answer || busy || result) return;
+    if (autoAdvanced.current === question.questionId) return;
+    const timer = setTimeout(() => {
+      autoAdvanced.current = question.questionId;
+      void next();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [roomCode, question, answer, busy, result, next]);
 
   const correctIds = answer?.correctTimeline.map((card) => card.id);
 
   return (
     <main className="history-game">
-      <button onClick={onBack}>Grįžti į nustatymus</button>
+      <button onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}>
+        Grįžti į nustatymus
+      </button>
 
       {error && <p className="history-error">Klaida: {error}</p>}
 
@@ -283,11 +326,15 @@ export default function HistoryInRound({
           {answer ? (
             <>
               <p>{answer.isCorrect ? "Teisingai!" : "Neteisingai!"}</p>
-              <button disabled={busy} onClick={() => void next()}>
-                {question.questionNumber === question.totalQuestions
-                  ? "Rezultatai"
-                  : "Toliau"}
-              </button>
+              {roomCode && !error ? (
+                <p>Laukiama kitų žaidėjų...</p>
+              ) : (
+                <button disabled={busy} onClick={() => void next()}>
+                  {question.questionNumber === question.totalQuestions
+                    ? "Rezultatai"
+                    : "Toliau"}
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -298,7 +345,7 @@ export default function HistoryInRound({
                 Atsakyti
               </button>
               {secondsLeft === 0 && error && (
-                <button disabled={busy} onClick={() => void submit()}>
+                <button disabled={busy} onClick={() => void submit(true)}>
                   Atsakymas neišsiųstas - bandyti dar kartą
                 </button>
               )}
@@ -306,7 +353,10 @@ export default function HistoryInRound({
           )}
         </section>
       ) : error ? (
-        <button disabled={busy} onClick={onBack}>
+        <button
+          disabled={busy}
+          onClick={roomCode ? (onAbort ?? onBack) : onBack}
+        >
           Grįžti į nustatymus
         </button>
       ) : (

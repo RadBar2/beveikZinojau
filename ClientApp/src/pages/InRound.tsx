@@ -1,3 +1,7 @@
+import {
+  prepareMultiplayerRound,
+  completeMultiplayerRound,
+} from "../games/multiplayerRounds";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Session = { sessionId: string; playerId: string };
@@ -45,12 +49,18 @@ async function api<T>(url: string, data?: object): Promise<T> {
 export default function InRound({
   questionCount,
   questionTypes,
+  seed,
   isMultiplayer = false,
+  roomCode,
+  onAbort,
   onBack,
 }: {
   questionCount: number;
   questionTypes: string[];
+  seed?: number | null;
   isMultiplayer?: boolean;
+  roomCode?: string | null;
+  onAbort?: () => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -74,9 +84,9 @@ export default function InRound({
     return () => clearInterval(id);
   }, [question, answer]);
 
-  function startTimer(currentQuestion: Question) {
+  function startTimer(sharedDeadline: number) {
     setNow(Date.now());
-    setDeadline(Date.now() + currentQuestion.timeLimitSeconds * 1000);
+    setDeadline(sharedDeadline);
   }
 
   const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -89,17 +99,26 @@ export default function InRound({
         const newSession = await api<Session>("/api/geoquestions/session", {
           questionCount,
           questionTypes,
+          seed,
           isMultiplayer,
         });
+        if (!active) return;
         const firstQuestion = await api<Question>(
           `/api/geoquestions/session/${newSession.sessionId}/questions`,
           {},
+        );
+        if (!active) return;
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          newSession,
+          firstQuestion,
         );
         if (active) {
           setSession(newSession);
           setStreak(0);
           setQuestion(firstQuestion);
-          startTimer(firstQuestion);
+          startTimer(sharedDeadline);
         }
       } catch (e) {
         if (active) setError(String(e));
@@ -110,7 +129,7 @@ export default function InRound({
     return () => {
       active = false;
     };
-  }, [questionCount, questionTypes, isMultiplayer]);
+  }, [questionCount, questionTypes, seed, isMultiplayer, roomCode]);
 
   const choose = useCallback(
     async (index: number | null) => {
@@ -158,10 +177,12 @@ export default function InRound({
     void choose(null);
   }, [session, question, answer, busy, deadline, secondsLeft, choose]);
 
-  async function next() {
-    if (!session || !question || busy) return;
+  const next = useCallback(async () => {
+    if (!session || !question || !answer || busy) return;
     setBusy(true);
+    setError("");
     try {
+      await completeMultiplayerRound(roomCode, seed, question.questionNumber);
       const url = `/api/geoquestions/session/${session.sessionId}`;
 
       if (question.questionNumber === question.totalQuestions) {
@@ -170,18 +191,35 @@ export default function InRound({
         );
       } else {
         const nextQuestion = await api<Question>(`${url}/questions`, {});
+        const sharedDeadline = await prepareMultiplayerRound(
+          roomCode,
+          seed,
+          session,
+          nextQuestion,
+        );
         setQuestion(nextQuestion);
         setAnswer(null);
         setSelectedOption(null);
         setAnswerStatus("normal");
-        startTimer(nextQuestion);
+        startTimer(sharedDeadline);
       }
     } catch (e) {
       setError(String(e));
     } finally {
       setBusy(false);
     }
-  }
+  }, [session, question, answer, busy, roomCode, seed]);
+
+  const autoAdvanced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roomCode || !question || !answer || busy || result) return;
+    if (autoAdvanced.current === question.questionId) return;
+    const timer = setTimeout(() => {
+      autoAdvanced.current = question.questionId;
+      void next();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [roomCode, question, answer, busy, result, next]);
 
   function getOptionClass(index: number): string {
     const classes = ["geo-option-btn"];
@@ -198,7 +236,10 @@ export default function InRound({
   return (
     <main className="acc-game-container">
       <div className="acc-top-bar">
-        <button className="acc-back-btn" onClick={onBack}>
+        <button
+          className="acc-back-btn"
+          onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}
+        >
           ← Grįžti į kambarį
         </button>
         {question && !result && (
@@ -293,15 +334,19 @@ export default function InRound({
                       ? `Teisingai! (+${answer.pointsEarned} tšk.)`
                       : `Neteisingai! Teisingas atsakymas: ${question.options[answer.correctOptionIndex]}`}
               </p>
-              <button
-                className="start-game-button"
-                disabled={busy}
-                onClick={next}
-              >
-                {question.questionNumber === question.totalQuestions
-                  ? "Rezultatai"
-                  : "Kitas klausimas"}
-              </button>
+              {roomCode && !error ? (
+                <p>Laukiama kitų žaidėjų...</p>
+              ) : (
+                <button
+                  className="start-game-button"
+                  disabled={busy}
+                  onClick={next}
+                >
+                  {question.questionNumber === question.totalQuestions
+                    ? "Rezultatai"
+                    : "Kitas klausimas"}
+                </button>
+              )}
             </div>
           )}
         </div>

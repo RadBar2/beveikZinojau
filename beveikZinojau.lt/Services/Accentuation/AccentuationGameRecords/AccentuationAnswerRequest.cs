@@ -13,5 +13,8 @@ namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords
         int? SelectedPosition,
 
         string? SelectedAccentType
-    );
+    )
+    {
+        public bool Skip { get; init; }
+    }
 }

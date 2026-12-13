@@ -6,6 +6,11 @@ namespace beveikZinojau.lt.Services.History.HistoryGameInterfaces
 {
     public interface IHistoryQuestionGenerator
     {
-        GeneratedHistoryTimeline? GenerateTimeline(string scope, string period, DifficultyLevel difficulty, IReadOnlyList<HistoryEvent> allEvents);
+        GeneratedHistoryTimeline? GenerateTimeline(
+            string scope,
+            string period,
+            DifficultyLevel difficulty,
+            IReadOnlyList<HistoryEvent> allEvents,
+            Random? random = null);
     }
 }

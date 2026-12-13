@@ -1,21 +1,19 @@
-﻿using System;
+﻿using beveikZinojau.lt.Models;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
 namespace beveikZinojau.lt.Services.Mathematics.MathGameModels
 {
-    public class StoredMathQuestion
+    public class StoredMathQuestion : MultiplayerTimedQuestion
     {
         private readonly object sync = new();
         private readonly HashSet<Guid> answeredPlayers = new();
 
-        public Guid SessionId { get; init; }
 
         public string QuestionType { get; init; } = string.Empty;
         public int CorrectAnswer { get; init; }
 
-
-        public DateTime ServedAt { get; init; } = DateTime.UtcNow;
         public bool TryAnswer(
         Guid playerId,
         int? enteredAnswer,
@@ -33,7 +31,7 @@ namespace beveikZinojau.lt.Services.Mathematics.MathGameModels
                     return false;
                 }
 
-                double elapsed = Math.Max(0, (DateTime.UtcNow - ServedAt).TotalSeconds);
+                double elapsed = Math.Max(0, (DateTime.UtcNow - EffectiveServedAt).TotalSeconds);
 
                 answerSeconds = Math.Min(elapsed, timeLimitSeconds);
 

@@ -49,7 +49,9 @@ public class AccentuationQuestionService : IAccentuationQuestionService
             );
         }
 
-        foreach (AccentuationEntry entry in entries.OrderBy(_ => session.NextRandom()))
+        foreach (AccentuationEntry entry in entries
+            .OrderBy(entry => entry.Id)
+            .OrderBy(_ => session.NextRandom()))
         {
             if (string.IsNullOrWhiteSpace(entry.AccentedWord))
                 continue;
@@ -66,6 +68,7 @@ public class AccentuationQuestionService : IAccentuationQuestionService
             StoredAccentuationQuestion stored = new()
             {
                 SessionId = sessionId,
+                RoundNumber = number,
                 Level = entry.Level,
                 Word = entry.Word,
                 AccentedWord = entry.AccentedWord,

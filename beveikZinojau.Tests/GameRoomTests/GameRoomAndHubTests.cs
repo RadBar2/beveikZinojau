@@ -110,10 +110,19 @@ public class GameRoomAndHubTests
         // JoinRoom - duplicate player returns null
         Assert.Null(await hub.JoinRoom(code.ToLower(), "Greta"));
 
+        // A second browser has its own SignalR connection.
+        var hostContext = hub.Context;
+        var guestContext = new Mock<HubCallerContext>();
+        guestContext.SetupGet(c => c.ConnectionId).Returns("conn-2");
+        hub.Context = guestContext.Object;
+
         // JoinRoom - valid player succeeds
         var joined = await hub.JoinRoom(code.ToLower(), "Rokas");
         Assert.NotNull(joined);
 
+        // Only the host can start the match.
+        await Assert.ThrowsAsync<HubException>(() => hub.StartGame(code, 5, ["capital"], [1]));
+        hub.Context = hostContext;
         // StartGame
         await hub.StartGame(code, 5, ["capital"], [1]);
         groupProxyMock.Verify(p => p.SendCoreAsync(
@@ -121,13 +130,14 @@ public class GameRoomAndHubTests
             It.Is<object?[]>(a => a.Length == 4 && (int)a[0]! == 5),
             default), Times.Once);
 
+        hub.Context = guestContext.Object;
         // LeaveRoom - unknown player does nothing
         await hub.LeaveRoom(code, "Ghost");
         groupsMock.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), default), Times.Never);
 
         // LeaveRoom - valid player leaves and broadcasts
         await hub.LeaveRoom(code.ToLower(), "Rokas");
-        groupsMock.Verify(g => g.RemoveFromGroupAsync("conn-1", code, default), Times.Once);
+        groupsMock.Verify(g => g.RemoveFromGroupAsync("conn-2", code, default), Times.Once);
         groupProxyMock.Verify(p => p.SendCoreAsync(
             "PlayerLeft",
             It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == "Rokas"),

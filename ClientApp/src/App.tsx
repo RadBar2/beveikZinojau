@@ -16,21 +16,21 @@ type RoomInfo = {
 };
 
 function App() {
-  const [showLogin, setShowLogin] = useState(false)
-  const [showRegister, setShowRegister] = useState(false)
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
-  const [roomCode, setRoomCode] = useState<string | null>(null)
-  const [singlePlayer, setSinglePlayer] = useState(false)
-  const [soloCategory, setSoloCategory] = useState<string | null>(null)
-  const [isHost, setIsHost] = useState(false)
-  const [joinCode, setJoinCode] = useState("")
-  const [players, setPlayers] = useState<string[]>([])
-  const [showNamePopup, setShowNamePopup] = useState(false)
-  const [joinUsername, setJoinUsername] = useState("")
-  const [username, setUsername] = useState<string | null>(null)
-  const [authChecked, setAuthChecked] = useState(false)
-  const [showProfile, setShowProfile] = useState(false)
-  const [nameAction, setNameAction] = useState<"create" | "join" | null>(null)
+  const [showLogin, setShowLogin] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [singlePlayer, setSinglePlayer] = useState(false);
+  const [soloCategory, setSoloCategory] = useState<string | null>(null);
+  const [isHost, setIsHost] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [players, setPlayers] = useState<string[]>([]);
+  const [showNamePopup, setShowNamePopup] = useState(false);
+  const [joinUsername, setJoinUsername] = useState("");
+  const [username, setUsername] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [nameAction, setNameAction] = useState<"create" | "join" | null>(null);
 
   // The server keeps the login in a cookie
   useEffect(() => {
@@ -42,46 +42,54 @@ function App() {
   }, []);
 
   function handleLogin(name: string) {
+    void connection.stop();
     setUsername(name);
   }
 
   async function handleLogout() {
-    await fetch("/api/logout", { method: "POST" })
-    setUsername(null)
-    setShowProfile(false)
+    await connection.stop();
+    await fetch("/api/logout", { method: "POST" });
+    setUsername(null);
+    setShowProfile(false);
   }
 
-  useEffect(() => {
-    if (connection.state === "Disconnected") {
-      connection
-        .start()
-        .then(() => console.log("SignalR connected"))
-        .catch((error) => console.log(error));
-    }
-  }, []);
+  async function ensureRoomConnection() {
+    if (connection.state === "Disconnected") await connection.start();
+    if (connection.state !== "Connected")
+      throw new Error("Nepavyko prisijungti prie kambario serverio.");
+  }
 
   useEffect(() => {
     const handlePlayerJoined = (playerName: string) => {
       setPlayers((prev) => {
         if (prev.includes(playerName)) {
-          return prev
+          return prev;
         }
-        return [...prev, playerName]
-      })
-    }
+        return [...prev, playerName];
+      });
+    };
 
     const handlePlayerLeft = (playerName: string) => {
-      setPlayers((prev) => prev.filter((p) => p !== playerName))
-    }
+      setPlayers((prev) => prev.filter((p) => p !== playerName));
+    };
 
-    connection.on("PlayerJoined", handlePlayerJoined)
-    connection.on("PlayerLeft", handlePlayerLeft)
+    const handleRoomClosed = () => {
+      setRoomCode(null);
+      setSelectedCategory(null);
+      setPlayers([]);
+      setIsHost(false);
+      void connection.stop();
+    };
+    connection.on("RoomClosed", handleRoomClosed);
+    connection.on("PlayerJoined", handlePlayerJoined);
+    connection.on("PlayerLeft", handlePlayerLeft);
 
     return () => {
-      connection.off("PlayerJoined", handlePlayerJoined)
-      connection.off("PlayerLeft", handlePlayerLeft)
-    }
-  }, [])
+      connection.off("RoomClosed", handleRoomClosed);
+      connection.off("PlayerJoined", handlePlayerJoined);
+      connection.off("PlayerLeft", handlePlayerLeft);
+    };
+  }, []);
 
   async function createRoom() {
     if (!selectedCategory) return;
@@ -92,38 +100,41 @@ function App() {
       return;
     }
 
+    await ensureRoomConnection();
     const code = await connection.invoke<string>(
       "CreateRoom",
       username,
       selectedCategory,
     );
 
-    setPlayers([username])
-    setRoomCode(code)
-    setIsHost(true)
+    setPlayers([username]);
+    setRoomCode(code);
+    setIsHost(true);
   }
 
   async function leaveRoom() {
     if (roomCode) {
-      const name = username ?? joinUsername
+      const name = username ?? joinUsername;
       try {
-        await connection.invoke("LeaveRoom", roomCode, name)
+        await connection.invoke("LeaveRoom", roomCode, name);
       } catch (error) {
-        console.log(error)
+        console.log(error);
       }
     }
 
-    setRoomCode(null)
-    setSinglePlayer(false)
-    setIsHost(false)
-    setSelectedCategory(null)
-    setPlayers([])
-    setJoinCode("")
-    setNameAction(null)
-    setShowNamePopup(false)
+    await connection.stop();
+    setRoomCode(null);
+    setSinglePlayer(false);
+    setIsHost(false);
+    setSelectedCategory(null);
+    setPlayers([]);
+    setJoinCode("");
+    setNameAction(null);
+    setShowNamePopup(false);
   }
 
   async function handleJoinRoom(playerName: string) {
+    await ensureRoomConnection();
     const room = await connection.invoke<RoomInfo | null>(
       "JoinRoom",
       joinCode,
@@ -135,11 +146,11 @@ function App() {
       return;
     }
 
-    setSelectedCategory(room.category)
-    setRoomCode(room.code)
-    setPlayers(room.players)
-    setIsHost(false)
-    setShowNamePopup(false)
+    setSelectedCategory(room.category);
+    setRoomCode(room.code);
+    setPlayers(room.players);
+    setIsHost(false);
+    setShowNamePopup(false);
   }
 
   async function handleNameSubmit() {
@@ -152,25 +163,26 @@ function App() {
     if (nameAction === "create") {
       if (!selectedCategory) return;
 
+      await ensureRoomConnection();
       const code = await connection.invoke<string>(
         "CreateRoom",
         joinUsername,
         selectedCategory,
       );
 
-      setPlayers([joinUsername])
-      setRoomCode(code)
-      setIsHost(true)
-      setShowNamePopup(false)
+      setPlayers([joinUsername]);
+      setRoomCode(code);
+      setIsHost(true);
+      setShowNamePopup(false);
     }
   }
 
   const SoloComponent = soloCategory
     ? gameRegistry[soloCategory]?.SoloComponent
-    : undefined
+    : undefined;
 
   if (SoloComponent) {
-    return <SoloComponent onBack={() => setSoloCategory(null)} />
+    return <SoloComponent onBack={() => setSoloCategory(null)} />;
   }
 
   if ((roomCode || singlePlayer) && selectedCategory) {
@@ -237,48 +249,52 @@ function App() {
             onChange={(e) => setJoinCode(e.target.value)}
           />
 
-          <button onClick={() => {
-            if (username) {
-              handleJoinRoom(username)
-            } else {
-              setNameAction("join")
-              setShowNamePopup(true)
-            }
-          }}>
+          <button
+            onClick={() => {
+              if (username) {
+                handleJoinRoom(username);
+              } else {
+                setNameAction("join");
+                setShowNamePopup(true);
+              }
+            }}
+          >
             Prisijungti
           </button>
         </div>
 
         <section className="categories" id="categories">
-
-          <div className="category-card"
+          <div
+            className="category-card"
             onClick={() => setSelectedCategory("Geografija")}
           >
             <h2>Geografija</h2>
             <p>Šalys, miestai, vėliavos ir pasaulis</p>
           </div>
 
-          <div className="category-card"
+          <div
+            className="category-card"
             onClick={() => setSelectedCategory("Istorija")}
           >
             <h2>Istorija</h2>
             <p>Įvykiai, datos ir istorinės asmenybės</p>
           </div>
 
-          <div className="category-card"
+          <div
+            className="category-card"
             onClick={() => setSelectedCategory("Lietuvių kalba")}
           >
             <h2>Lietuvių kalba</h2>
             <p>Žodžių kirčiavimas, priegaidės ir taisyklės</p>
           </div>
 
-          <div className="category-card"
+          <div
+            className="category-card"
             onClick={() => setSelectedCategory("Matematika")}
           >
             <h2>Matematika</h2>
             <p>Skaičiai, formulės ir loginiai uždaviniai</p>
           </div>
-
         </section>
 
         <section className="how-to-play">
@@ -306,7 +322,6 @@ function App() {
         </section>
 
         <Leaderboard />
-
       </main>
 
       {showLogin && (
@@ -320,15 +335,14 @@ function App() {
           category={selectedCategory}
           onClose={() => setSelectedCategory(null)}
           onSinglePlayer={() => {
-            const SoloComponent =
-              gameRegistry[selectedCategory]?.SoloComponent
+            const SoloComponent = gameRegistry[selectedCategory]?.SoloComponent;
 
             if (SoloComponent) {
-              setSoloCategory(selectedCategory)
-              setSelectedCategory(null)
+              setSoloCategory(selectedCategory);
+              setSelectedCategory(null);
             } else {
-              setIsHost(true)
-              setSinglePlayer(true)
+              setIsHost(true);
+              setSinglePlayer(true);
             }
           }}
           onCreateRoom={createRoom}
@@ -360,7 +374,6 @@ function App() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

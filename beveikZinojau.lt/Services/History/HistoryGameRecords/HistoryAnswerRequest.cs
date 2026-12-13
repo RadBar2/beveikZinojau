@@ -4,5 +4,8 @@
           Guid PlayerId,
           Guid QuestionId,
           IReadOnlyList<string> OrderedEventIds
-    );
+    )
+    {
+        public bool Skip { get; init; }
+    }
 }

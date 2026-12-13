@@ -13,5 +13,6 @@ namespace beveikZinojau.lt.Services.History.HistoryGameRecords
     )
     {
         public bool? IsMultiplayer { get; init; }
+        public int? Seed { get; init; }
     }
 }

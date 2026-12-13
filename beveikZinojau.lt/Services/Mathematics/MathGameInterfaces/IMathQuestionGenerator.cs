@@ -4,7 +4,9 @@ namespace beveikZinojau.lt.Services.Mathematics.MathGameInterfaces
 {
     public interface IMathQuestionGenerator
     {
-        GeneratedMathQuestion Generate(IReadOnlyList<string> questionTypes);
+        GeneratedMathQuestion Generate(
+            IReadOnlyList<string> questionTypes,
+            Random? random = null);
         bool IsSupported(string questionType);
     }
 }

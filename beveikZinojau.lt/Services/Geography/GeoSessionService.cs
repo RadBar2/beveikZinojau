@@ -48,7 +48,8 @@ public class GeoSessionService : IGeoSessionService
             questionCount: request.QuestionCount,
             categories: selectedTypes,
             userId: userId,
-            isMultiplayer: request.IsMultiplayer
+            isMultiplayer: request.IsMultiplayer,
+            seed: request.Seed
         );
 
         _cache.Set(

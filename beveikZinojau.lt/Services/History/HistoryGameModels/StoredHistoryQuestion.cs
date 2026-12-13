@@ -1,17 +1,16 @@
+using beveikZinojau.lt.Models;
 using beveikZinojau.lt.Models.Enums;
 
 namespace beveikZinojau.lt.Services.History.HistoryGameModels
 {
-    public class StoredHistoryQuestion
+    public class StoredHistoryQuestion : MultiplayerTimedQuestion
     {
         private readonly object sync = new();
         private readonly HashSet<Guid> answeredPlayers = new();
 
-        public Guid SessionId { get; init; }
         public DifficultyLevel Difficulty { get; init; }
         public IReadOnlyList<HistoryEvent> CorrectEvents { get; init; } = Array.Empty<HistoryEvent>();
 
-        public DateTime ServedAt { get; init; } = DateTime.UtcNow;
 
         public bool TryAnswer(
             Guid playerId,
@@ -29,7 +28,7 @@ namespace beveikZinojau.lt.Services.History.HistoryGameModels
                     return false;
                 }
 
-                double elapsed = Math.Max(0, (DateTime.UtcNow - ServedAt).TotalSeconds);
+                double elapsed = Math.Max(0, (DateTime.UtcNow - EffectiveServedAt).TotalSeconds);
                 answerSeconds = Math.Min(elapsed, timeLimitSeconds);
 
                 // Check if submission matches the correct chronological order within time limit
