@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 
 namespace beveikZinojau.Tests.Geography;
 
@@ -22,7 +22,7 @@ public class GeoQuestionsIntegrationTests
                         {
                             ["ConnectionStrings:DefaultConnection"] =
                                 "Host=127.0.0.1;Port=1;Database=unused_test_db;Username=test;Password=test",
-                                ["Database:AutoMigrate"] = "false"
+                            ["Database:AutoMigrate"] = "false"
                         });
                 });
             });

@@ -1,9 +1,8 @@
-﻿using beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
+using beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
 
-namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces
+namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
+
+public interface IAccentuationQuestionService
 {
-    public interface IAccentuationQuestionService
-    {
-        Task<(AccentuationQuestionIssued? Question, bool SessionMissing)> GetQuestionAsync(Guid sessionId, CancellationToken cancellationToken = default);
-    }
+    Task<(AccentuationQuestionIssued? Question, bool SessionMissing)> GetQuestionAsync(Guid sessionId, CancellationToken cancellationToken = default);
 }

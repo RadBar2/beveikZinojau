@@ -1,17 +1,16 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords
-{
-    public record AccentuationAnswerRequest(
+namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
 
-        Guid PlayerId,
+public record AccentuationAnswerRequest(
 
-        Guid QuestionId,
+    Guid PlayerId,
 
-        int? SelectedPosition,
+    Guid QuestionId,
 
-        string? SelectedAccentType
-    );
-}
+    int? SelectedPosition,
+
+    string? SelectedAccentType
+);
