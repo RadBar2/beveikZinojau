@@ -1,10 +1,9 @@
-﻿using beveikZinojau.lt.Data.DBClasses;
+using beveikZinojau.lt.Data.DBClasses;
 
-namespace beveikZinojau.lt.Scoring.StatsAndScoringInterfaces
+namespace beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
+
+public interface IStatsTracker
 {
-    public interface IStatsTracker
-    {
-        Task<int> GetOrCreateCategoryIdAsync(string categoryName);
-        Task RecordGameAsync(AppGameResults results);
-    }
+    Task<int> GetOrCreateCategoryIdAsync(string categoryName);
+    Task RecordGameAsync(AppGameResults results);
 }

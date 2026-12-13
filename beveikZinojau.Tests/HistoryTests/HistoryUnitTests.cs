@@ -1,9 +1,9 @@
 using beveikZinojau.lt.Models.Enums;
 using beveikZinojau.lt.Scoring;
 using beveikZinojau.lt.Services.History;
-using beveikZinojau.lt.Services.History.HistoryGameRecords;
 using beveikZinojau.lt.Services.History.HistoryGameInterfaces;
 using beveikZinojau.lt.Services.History.HistoryGameModels;
+using beveikZinojau.lt.Services.History.HistoryGameRecords;
 using Microsoft.Extensions.Caching.Memory;
 using Xunit;
 

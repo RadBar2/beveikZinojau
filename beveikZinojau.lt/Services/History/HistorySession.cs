@@ -9,9 +9,15 @@ public class HistorySession : GameSession<string>
     public string Period { get; }
     public DifficultyLevel Difficulty { get; }
 
-    public HistorySession(int questionCount, string scope, string period,
-        DifficultyLevel difficulty, string? userId, bool? isMultiplayer = null)
-        : base(questionCount, userId, isMultiplayer)
+    public HistorySession(
+        int questionCount,
+        string scope,
+        string period,
+        DifficultyLevel difficulty,
+        string? userId,
+        bool? isMultiplayer = null,
+        int? seed = null)
+        : base(questionCount, userId, isMultiplayer, seed)
     {
         Scope = scope;
         Period = period;

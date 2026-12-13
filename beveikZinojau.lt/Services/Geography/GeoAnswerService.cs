@@ -1,12 +1,12 @@
 using beveikZinojau.lt.Models.Structs;
-using beveikZinojau.lt.Services.ServiceHelpers;
-using beveikZinojau.lt.Services.Geography.GeoGameEnum;
-using beveikZinojau.lt.Services.Geography.GeoGameRecords;
-using Microsoft.Extensions.Caching.Memory;
-using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using beveikZinojau.lt.Scoring.Geography;
 using beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
+using beveikZinojau.lt.Services.Geography.GeoGameEnum;
+using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using beveikZinojau.lt.Services.Geography.GeoGameModels;
+using beveikZinojau.lt.Services.Geography.GeoGameRecords;
+using beveikZinojau.lt.Services.ServiceHelpers;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace beveikZinojau.lt.Services.Geography;
 
@@ -41,6 +41,9 @@ public class GeoAnswerService : IGeoAnswerService
 
         if (question.SessionId != sessionId)
             return (null, GeoGameError.WrongSession);
+
+        if (session.IsMultiplayer == true && !question.HasSharedStart)
+            return (null, GeoGameError.RoundNotFinished);
 
         if (request.SelectedOptionIndex is int selectedIndex &&
             (selectedIndex < 0 || selectedIndex >= question.Options.Length))

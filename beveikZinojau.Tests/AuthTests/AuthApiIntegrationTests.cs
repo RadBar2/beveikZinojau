@@ -37,7 +37,7 @@ public class AuthApiIntegrationTests
         Assert.True(registerBody.Success);
         Assert.Equal("TestPlayer", registerBody.Username);
 
-        // 3. Login with valid credentials -> 200 OK 
+        // 3. Login with valid credentials -> 200 OK
         var loginRes = await client.PostAsJsonAsync(
             "/api/login",
             new LoginRequest("TestPlayer", "TestPassword123!"));

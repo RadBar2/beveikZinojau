@@ -1,17 +1,25 @@
 using beveikZinojau.lt.Models;
-using beveikZinojau.lt.Services.Geography.GeoGameRecords;
-using beveikZinojau.lt.Services.Geography.GeoGameModels;
-
 using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
+using beveikZinojau.lt.Services.Geography.GeoGameModels;
+using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 
 namespace beveikZinojau.lt.Services.Geography;
 
 public sealed class GeoQuestionGenerator : IGeoQuestionGenerator
 {
-    public IEnumerable<GeneratedGeoQuestion> GenerateCandidates(IReadOnlyList<string> questionTypes, IReadOnlyList<Country> countries)
+    public IEnumerable<GeneratedGeoQuestion> GenerateCandidates(
+        IReadOnlyList<string> questionTypes,
+        IReadOnlyList<Country> countries,
+        Random? random = null)
     {
+        random ??= Random.Shared;
+
+        countries = countries
+            .OrderBy(country => country.Iso2, StringComparer.Ordinal)
+            .ToArray();
+
         string[] shuffledTypes = questionTypes.ToArray();
-        Random.Shared.Shuffle(shuffledTypes);
+        random.Shuffle(shuffledTypes);
 
         foreach (string type in shuffledTypes)
         {
@@ -25,11 +33,13 @@ public sealed class GeoQuestionGenerator : IGeoQuestionGenerator
                 _ => false
             }).ToArray();
 
-            Random.Shared.Shuffle(eligible);
+            random.Shuffle(eligible);
 
             foreach (Country country in eligible)
             {
-                GeneratedGeoQuestion? question = BuildQuestion(country, type, eligible, countries);
+                GeneratedGeoQuestion? question = BuildQuestion(
+                    country, type, eligible, countries, random);
+
                 if (question is not null)
                     yield return question;
             }
@@ -37,8 +47,11 @@ public sealed class GeoQuestionGenerator : IGeoQuestionGenerator
     }
 
     private static GeneratedGeoQuestion? BuildQuestion(
-        Country country, string type, IReadOnlyList<Country> eligible,
-        IReadOnlyList<Country> countries)
+        Country country,
+        string type,
+        IReadOnlyList<Country> eligible,
+        IReadOnlyList<Country> countries,
+        Random random)
     {
         IReadOnlyList<Country> optionCountries = type == "capital" ? eligible : countries;
         List<Country> candidates = optionCountries
@@ -47,34 +60,32 @@ public sealed class GeoQuestionGenerator : IGeoQuestionGenerator
             .Where(candidate => candidate.Region == country.Region).ToList();
         List<Country> sameContinent = candidates
             .Where(candidate => candidate.Continent == country.Continent).ToList();
-        Random random = new Random();
         string correctAnswer = type switch
         {
             "capital" => country.Capital!.Trim(),
-            "neighbour" => country.Neighbours[Random.Shared.Next(country.Neighbours.Count)],
+            "neighbour" => country.Neighbours[random.Next(country.Neighbours.Count)],
             _ => country.Name.Trim()
         };
 
         List<string> answers = new() { correctAnswer };
         if (type == "neighbour")
         {
-            // Every wrong option must NOT be a real neighbour.
-            AddAnswerOptions(answers, sameRegion.Where(c => !IsNeighbour(country, c)), type);
-            AddAnswerOptions(answers, sameContinent.Where(c => !IsNeighbour(country, c)), type);
-            AddAnswerOptions(answers, candidates.Where(c => !IsNeighbour(country, c)), type);
+            AddAnswerOptions(answers, sameRegion.Where(c => !IsNeighbour(country, c)), type, random);
+            AddAnswerOptions(answers, sameContinent.Where(c => !IsNeighbour(country, c)), type, random);
+            AddAnswerOptions(answers, candidates.Where(c => !IsNeighbour(country, c)), type, random);
         }
         else
         {
-            AddAnswerOptions(answers, sameRegion, type);
-            AddAnswerOptions(answers, sameContinent, type);
-            AddAnswerOptions(answers, candidates, type);
+            AddAnswerOptions(answers, sameRegion, type, random);
+            AddAnswerOptions(answers, sameContinent, type, random);
+            AddAnswerOptions(answers, candidates, type, random);
         }
 
         if (answers.Count < 4)
             return null;
 
         string[] options = answers.ToArray();
-        Random.Shared.Shuffle(options);
+        random.Shuffle(options);
 
         (string text, string? imageUrl) = type switch
         {
@@ -94,11 +105,14 @@ public sealed class GeoQuestionGenerator : IGeoQuestionGenerator
         country.Neighbours.Contains(candidate.Name, StringComparer.OrdinalIgnoreCase);
 
     private static void AddAnswerOptions(
-        List<string> answers, IEnumerable<Country> candidates, string type)
+        List<string> answers,
+        IEnumerable<Country> candidates,
+        string type,
+        Random random)
     {
 
         Country[] shuffled = candidates.ToArray();
-        Random.Shared.Shuffle(shuffled);
+        random.Shuffle(shuffled);
 
         foreach (Country candidate in shuffled)
         {

@@ -1,10 +1,10 @@
+using beveikZinojau.lt.Exceptions;
+using beveikZinojau.lt.Scoring.Accentuation;
+using beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
+using beveikZinojau.lt.Services.Accentuation.AccentuationGameModels;
 using beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
 using beveikZinojau.lt.Services.ServiceHelpers;
 using Microsoft.Extensions.Caching.Memory;
-using beveikZinojau.lt.Exceptions;
-using beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
-using beveikZinojau.lt.Scoring.Accentuation;
-using beveikZinojau.lt.Services.Accentuation.AccentuationGameModels;
 
 namespace beveikZinojau.lt.Services.Accentuation;
 
@@ -49,7 +49,9 @@ public class AccentuationQuestionService : IAccentuationQuestionService
             );
         }
 
-        foreach (AccentuationEntry entry in entries.OrderBy(_ => session.NextRandom()))
+        foreach (AccentuationEntry entry in entries
+            .OrderBy(entry => entry.Id)
+            .OrderBy(_ => session.NextRandom()))
         {
             if (string.IsNullOrWhiteSpace(entry.AccentedWord))
                 continue;
@@ -66,6 +68,7 @@ public class AccentuationQuestionService : IAccentuationQuestionService
             StoredAccentuationQuestion stored = new()
             {
                 SessionId = sessionId,
+                RoundNumber = number,
                 Level = entry.Level,
                 Word = entry.Word,
                 AccentedWord = entry.AccentedWord,

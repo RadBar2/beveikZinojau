@@ -3,9 +3,9 @@ using beveikZinojau.lt.Models.Structs;
 using beveikZinojau.lt.Scoring.Accentuation;
 using beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
 using beveikZinojau.lt.Services.Accentuation.AccentuationGameEnum;
-using beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
 using beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
 using beveikZinojau.lt.Services.Accentuation.AccentuationGameModels;
+using beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
 using beveikZinojau.lt.Services.ServiceHelpers;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -49,44 +49,35 @@ public class AccentuationAnswerService : IAccentuationAnswerService
         if (question.SessionId != sessionId)
             return (null, AccentuationGameError.WrongSession);
 
-        if (!request.SelectedPosition.HasValue || string.IsNullOrWhiteSpace(request.SelectedAccentType))
-            return (null, AccentuationGameError.MissingAnswer);
+        if (session.IsMultiplayer == true && !question.HasSharedStart)
+            return (null, AccentuationGameError.RoundNotFinished);
 
-        int selectedPos = request.SelectedPosition.Value;
-        string selectedAcc = request.SelectedAccentType.Trim().ToUpperInvariant();
+        int selectedPos = -1;
+        string selectedAcc = string.Empty;
+        if (!request.Skip)
+        {
+            if (!request.SelectedPosition.HasValue || string.IsNullOrWhiteSpace(request.SelectedAccentType))
+                return (null, AccentuationGameError.MissingAnswer);
 
-        if (selectedPos < 0 || selectedPos >= question.Word.Length)
-            return (null, AccentuationGameError.InvalidOption);
-
-        if (selectedAcc is not ("LEFT" or "RIGHT" or "ACUTE"))
-            return (null, AccentuationGameError.InvalidOption);
+            selectedPos = request.SelectedPosition.Value;
+            selectedAcc = request.SelectedAccentType.Trim().ToUpperInvariant();
+            if (selectedPos < 0 || selectedPos >= question.Word.Length ||
+                selectedAcc is not ("LEFT" or "RIGHT" or "ACUTE"))
+                return (null, AccentuationGameError.InvalidOption);
+        }
 
         if (!question.TryMarkAnswered(request.PlayerId))
             return (null, AccentuationGameError.AlreadyAnswered);
 
-        bool samePosition = selectedPos == question.CorrectPosition;
+        double elapsed = Math.Max(0, (DateTime.UtcNow - question.EffectiveServedAt).TotalSeconds);
+        double answerSeconds = Math.Min(elapsed, AccentuationQuestionRules.DefaultTimeLimitSeconds);
+        bool inTime = !request.Skip && elapsed <= AccentuationQuestionRules.DefaultTimeLimitSeconds;
+        bool samePosition = inTime && selectedPos == question.CorrectPosition;
         bool sameAccent = selectedAcc == question.CorrectAccentType;
 
-        string status;
-        bool isCorrect;
+        bool isCorrect = samePosition && sameAccent;
+        string status = isCorrect ? "correct" : samePosition ? "halfcorrect" : "incorrect";
 
-        if (samePosition && sameAccent)
-        {
-            status = "correct";
-            isCorrect = true;
-        }
-        else if (samePosition)
-        {
-            status = "halfcorrect";
-            isCorrect = false;
-        }
-        else
-        {
-            status = "incorrect";
-            isCorrect = false;
-        }
-
-        double answerSeconds = (DateTime.UtcNow - question.ServedAt).TotalSeconds;
         DifficultyLevel difficulty = AccentuationQuestionRules.GetDifficultyForLevel(question.Level);
 
         int pointsEarned = 0;
