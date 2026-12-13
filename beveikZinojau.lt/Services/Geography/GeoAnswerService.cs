@@ -42,6 +42,9 @@ public class GeoAnswerService : IGeoAnswerService
         if (question.SessionId != sessionId)
             return (null, GeoGameError.WrongSession);
 
+        if (session.IsMultiplayer == true && !question.HasSharedStart)
+            return (null, GeoGameError.RoundNotFinished);
+
         if (request.SelectedOptionIndex is int selectedIndex &&
             (selectedIndex < 0 || selectedIndex >= question.Options.Length))
             return (null, GeoGameError.MissingAnswer);

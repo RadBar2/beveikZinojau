@@ -50,6 +50,13 @@ public class GameRoomManager
         return room.RemovePlayer(username);
     }
 
+    public IReadOnlyList<GameRoom> GetRooms() => _rooms.Values.ToList();
+
+    public void CloseRoom(string code)
+    {
+        _rooms.TryRemove(code, out _);
+    }
+
     private static string GenerateRoomCode()
     {
         const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";

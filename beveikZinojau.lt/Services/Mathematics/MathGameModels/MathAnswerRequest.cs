@@ -9,4 +9,5 @@ public class MathAnswerRequest
     public Guid QuestionId { get; set; }
     public Guid PlayerId { get; set; }
     public string? Answer { get; set; }
+    public bool Skip { get; set; }
 }

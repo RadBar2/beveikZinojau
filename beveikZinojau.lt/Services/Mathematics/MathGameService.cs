@@ -55,7 +55,7 @@ public class MathGameService : IMathGameService
         }
 
         GameSession<GeoQuestionKey, string> session = new(
-            request.QuestionCount, selectedTypes, userId, request.IsMultiplayer);
+            request.QuestionCount, selectedTypes, userId, request.IsMultiplayer, request.Seed);
 
         Guid sessionId = _sessions.Add(session);
 
@@ -78,9 +78,11 @@ public class MathGameService : IMathGameService
             return (null, false);
         }
 
+        Random random = session.CreateQuestionRandom();
+
         for (int attempt = 0; attempt < 200; attempt++)
         {
-            GeneratedMathQuestion generated = _generator.Generate(session.Categories);
+            GeneratedMathQuestion generated = _generator.Generate(session.Categories, random);
 
             if (!session.TryRecordQuestion(generated.Key, out int number))
             {
@@ -94,6 +96,7 @@ public class MathGameService : IMathGameService
             StoredMathQuestion stored = new()
             {
                 SessionId = sessionId,
+                RoundNumber = number,
                 QuestionType = generated.QuestionType,
                 CorrectAnswer = generated.CorrectAnswer
             };
@@ -127,19 +130,21 @@ public class MathGameService : IMathGameService
         if (question.SessionId != sessionId)
             return (null, MathGameError.WrongSession);
 
-        if (string.IsNullOrWhiteSpace(request.Answer))
-            return (null, MathGameError.MissingAnswer);
+        if (session.IsMultiplayer == true && !question.HasSharedStart)
+            return (null, MathGameError.RoundNotFinished);
 
-        // Turn the typed text into a number
-        string typed = request.Answer.Trim().Replace('−', '-');
-
-        if (!int.TryParse(
-            typed,
-            NumberStyles.AllowLeadingSign,
-            CultureInfo.InvariantCulture,
-            out int enteredAnswer))
+        int? enteredAnswer = null;
+        if (!request.Skip)
         {
-            return (null, MathGameError.InvalidAnswer);
+            if (string.IsNullOrWhiteSpace(request.Answer))
+                return (null, MathGameError.MissingAnswer);
+
+            string typed = request.Answer.Trim().Replace('−', '-');
+            if (!int.TryParse(typed, NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out int parsed))
+                return (null, MathGameError.InvalidAnswer);
+
+            enteredAnswer = parsed;
         }
 
         MathQuestionRule rule = MathQuestionRules.For(question.QuestionType);

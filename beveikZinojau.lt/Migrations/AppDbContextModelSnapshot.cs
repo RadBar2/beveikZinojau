@@ -155,7 +155,7 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppCategory", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppCategory", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -172,7 +172,7 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("Categories");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppGame", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppGame", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -210,7 +210,7 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("Games");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppGameResults", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppGameResults", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -258,7 +258,28 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("GameResults");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppQuestionText", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppMultiplayerOutcome", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Left")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Won")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("MatchId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MultiplayerOutcomes");
+                });
+
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppQuestionText", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -293,7 +314,7 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("QuestionTexts");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppUser", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text");
@@ -360,7 +381,7 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppUserStats", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppUserStats", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -412,45 +433,6 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("UserStats");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Models.AccentuationEntry", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AccentType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("AccentedWord")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.PrimitiveCollection<List<string>>("Explanations")
-                        .IsRequired()
-                        .HasColumnType("text[]");
-
-                    b.Property<int>("Level")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Position")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Rule")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Word")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("AccentuationEntries");
-                });
-
             modelBuilder.Entity("beveikZinojau.lt.Models.Country", b =>
                 {
                     b.Property<string>("Iso2")
@@ -489,7 +471,46 @@ namespace beveikZinojau.lt.Migrations
                     b.ToTable("Countries");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Models.HistoryEvent", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Services.Accentuation.AccentuationGameModels.AccentuationEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccentType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AccentedWord")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<List<string>>("Explanations")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Rule")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AccentuationEntries");
+                });
+
+            modelBuilder.Entity("beveikZinojau.lt.Services.History.HistoryGameModels.HistoryEvent", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text");
@@ -532,7 +553,7 @@ namespace beveikZinojau.lt.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", null)
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -541,7 +562,7 @@ namespace beveikZinojau.lt.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", null)
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -556,7 +577,7 @@ namespace beveikZinojau.lt.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", null)
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -565,16 +586,16 @@ namespace beveikZinojau.lt.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", null)
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppGame", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppGame", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", "User")
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -583,15 +604,15 @@ namespace beveikZinojau.lt.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppGameResults", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppGameResults", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppCategory", "Category")
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppCategory", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", "User")
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -602,24 +623,35 @@ namespace beveikZinojau.lt.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppQuestionText", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppMultiplayerOutcome", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppGame", "Game")
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppQuestionText", b =>
+                {
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppGame", "Game")
                         .WithMany()
                         .HasForeignKey("GameId");
 
                     b.Navigation("Game");
                 });
 
-            modelBuilder.Entity("beveikZinojau.lt.Data.AppUserStats", b =>
+            modelBuilder.Entity("beveikZinojau.lt.Data.DBClasses.AppUserStats", b =>
                 {
-                    b.HasOne("beveikZinojau.lt.Data.AppCategory", "Category")
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppCategory", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("beveikZinojau.lt.Data.AppUser", "User")
+                    b.HasOne("beveikZinojau.lt.Data.DBClasses.AppUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)

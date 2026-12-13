@@ -6,4 +6,5 @@ public class GeoSessionCreateRequest
 
     public List<string> QuestionTypes { get; set; } = new();
     public bool? IsMultiplayer { get; set; }
+    public int? Seed { get; set; }
 }

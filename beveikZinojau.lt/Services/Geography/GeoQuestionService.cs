@@ -49,7 +49,11 @@ public class GeoQuestionService : IGeoQuestionService
             );
         }
 
-        foreach (GeneratedGeoQuestion generated in _generator.GenerateCandidates(session.Categories, countries))
+        foreach (GeneratedGeoQuestion generated in
+            _generator.GenerateCandidates(
+                session.Categories,
+                countries,
+                session.CreateQuestionRandom()))
         {
             if (!session.TryRecordQuestion(generated.Key, out int number))
             {
@@ -63,6 +67,7 @@ public class GeoQuestionService : IGeoQuestionService
             StoredGeoQuestion stored = new()
             {
                 SessionId = sessionId,
+                RoundNumber = number,
                 QuestionType = generated.QuestionType,
                 Options = generated.Options,
                 CorrectOptionIndex = generated.CorrectOptionIndex

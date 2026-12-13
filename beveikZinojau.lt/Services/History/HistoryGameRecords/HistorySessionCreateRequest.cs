@@ -13,4 +13,5 @@ public record HistorySessionCreateRequest(
 )
 {
     public bool? IsMultiplayer { get; init; }
+    public int? Seed { get; init; }
 }

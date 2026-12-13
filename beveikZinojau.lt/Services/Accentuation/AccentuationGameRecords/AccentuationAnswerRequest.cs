@@ -13,4 +13,7 @@ public record AccentuationAnswerRequest(
     int? SelectedPosition,
 
     string? SelectedAccentType
-);
+)
+{
+    public bool Skip { get; init; }
+}

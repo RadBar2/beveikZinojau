@@ -5,5 +5,5 @@ namespace beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 
 public interface IGeoQuestionGenerator
 {
-    IEnumerable<GeneratedGeoQuestion> GenerateCandidates(IReadOnlyList<string> questionTypes, IReadOnlyList<Country> countries);
+    IEnumerable<GeneratedGeoQuestion> GenerateCandidates(IReadOnlyList<string> questionTypes, IReadOnlyList<Country> countries, Random? random = null);
 }
