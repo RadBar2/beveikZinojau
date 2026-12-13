@@ -92,38 +92,85 @@ This game mode presents timed arithmetic questions for addition, subtraction, mu
 
 ### 5.3. Database
 
-1. **Users**
+1. **Games**
     - Id
-    - Username
-    - PasswordHash
+    - UserId
+    - GameMode
     - CreatedAt
+    - EndedAt
+    - Category
+    - Status
+    - FinalScore
 
-2. **Questions**
+2. **QuestionTexts**
     - Id
     - QuestionText
     - CorrectAnswer
+    - CreatedAt
     - Category
     - Difficulty
-
-3. **Games**
-    - Id
-    - GameMode
-    - Category
-    - CreatedAt
-    - Status
-
-4. **GamePlayers**
     - GameId
-    - UserId
-    - Score
 
-5. **GameResults**
+3. **Categories**
     - Id
-    - GameId
+    - CategoryName
+
+4. **GameResults**
+    - Id
     - UserId
+    - CategoryId
+    - Difficulty
     - Score
+    - QuestionsAnswered
     - CorrectAnswers
-    - AverageResponseTime
+    - TotalAnswerTimeSeconds
+    - PlayedAt
+    - BestStreak
+    - IsMultiplayer
+      
+5. **UserStats**
+   - Id
+   - UserId
+   - CategoryId
+   - TotalScore
+   - GamesPlayed
+   - GamesWon
+   - GamesLost
+   - TotalQuestions
+   - CorrectAnswers
+   - TotalAnswerTimeSeconds
+   - RowVersion
+   - BestStreak
+     
+6. **Countries**
+   - Iso2
+   - Name
+   - Capital
+   - Continent
+   - Region
+   - Neighbours
+   - Flag
+   - Outline
+   - Map
+  
+7. **AccentuationEntries**
+   - Id
+   - Level
+   - Word
+   - Explanations
+   - Rule
+   - AccentedWord
+   - Position
+   - AccentType
+  
+8. **HistoryEvents**
+   - Id
+   - Scope
+   - Period
+   - Title
+   - DisplayDate
+   - Year
+   - ExactDate
 
 ## 6. Technology Stack
 List the technologies and tools used:
