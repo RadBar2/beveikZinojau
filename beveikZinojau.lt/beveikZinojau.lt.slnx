@@ -1,4 +1,6 @@
 <Solution>
-  <Project Path="beveikZinojau.lt.csproj" />
   <Project Path="../beveikZinojau.Tests/beveikZinojau.Tests.csproj" />
+  <Project Path="beveikZinojau.lt.AppHost/beveikZinojau.lt.AppHost.csproj" Id="0a0f3b51-4aad-4456-8d4f-ae439e202384" />
+  <Project Path="beveikZinojau.lt.csproj" />
+  <Project Path="beveikZinojau.lt.ServiceDefaults/beveikZinojau.lt.ServiceDefaults.csproj" />
 </Solution>
