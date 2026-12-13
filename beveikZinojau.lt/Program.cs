@@ -92,7 +92,6 @@ builder.Services.AddSingleton<IHistoryQuestionGenerator,HistoryQuestionGenerator
 builder.Services.AddScoped<IHistoryGameService, HistoryGameService>();
 
 // Accentuation services
-builder.Services.AddSingleton<IParserService,ParserService>();
 builder.Services.AddScoped<IAccentuationRepository, DbAccentuationRepository>();
 builder.Services.AddScoped<IAccentuationSessionService, AccentuationSessionService>();
 builder.Services.AddScoped<IAccentuationQuestionService, AccentuationQuestionService>();
@@ -100,6 +99,17 @@ builder.Services.AddScoped<IAccentuationAnswerService, AccentuationAnswerService
 builder.Services.AddScoped<IAccentuationResultService, AccentuationResultService>();
 
 var app = builder.Build();
+
+bool autoMigrate = app.Configuration.GetValue("Database:AutoMigrate", true);
+if (autoMigrate)
+{
+    using IServiceScope scope = app.Services.CreateScope();
+    AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsNpgsql())
+    {
+        await db.Database.MigrateAsync();
+    }
+}
 
 // HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

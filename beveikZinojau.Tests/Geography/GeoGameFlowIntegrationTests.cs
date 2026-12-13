@@ -7,11 +7,13 @@ using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
+
 
 namespace beveikZinojau.Tests.Geography;
 
@@ -42,6 +44,8 @@ public class GeoGameFlowIntegrationTests
         using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
+                builder.UseSetting("Database:AutoMigrate", "false");
+
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<ICountryRepository>();
