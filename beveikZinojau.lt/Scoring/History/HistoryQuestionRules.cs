@@ -18,7 +18,7 @@ namespace beveikZinojau.lt.Scoring.History
                 DifficultyLevel.Easy => new(DifficultyLevel.Easy, EventCount: 4, TimeLimitSeconds: 30),
                 DifficultyLevel.Medium => new(DifficultyLevel.Medium, EventCount: 6, TimeLimitSeconds: 45),
                 DifficultyLevel.Hard => new(DifficultyLevel.Hard, EventCount: 8, TimeLimitSeconds: 60),
-                _ => new(DifficultyLevel.Medium, EventCount: 5, TimeLimitSeconds: 40)
+                _ => new(DifficultyLevel.Medium, EventCount: 6, TimeLimitSeconds: 45)
             };
         }
     }
