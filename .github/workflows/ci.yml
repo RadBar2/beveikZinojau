@@ -28,6 +28,7 @@ jobs:
           --health-retries 10
     env:
       TEST_DB_CONNECTION: Host=localhost;Port=5432;Database=testdb;Username=postgres
+      MY_DB_CONNECTION: Host=localhost;Port=5432;Database=testdb;Username=postgres
       ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=testdb;Username=postgres
     steps:
       - name: Checkout code
@@ -46,7 +47,10 @@ jobs:
 
       - name: Build
         run: dotnet build beveikZinojau.Tests/beveikZinojau.Tests.csproj --no-restore -c Release
-
+      - name: Apply migrations to the CI database
+        run: |
+          dotnet tool install --global dotnet-ef
+          dotnet ef database update --project beveikZinojau.lt
       - name: Run tests
         run: >
           dotnet test beveikZinojau.Tests/beveikZinojau.Tests.csproj
