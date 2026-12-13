@@ -1,16 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
-namespace beveikZinojau.lt.Extensions
-{
+namespace beveikZinojau.lt.Extensions;
 
-    public static class StringExtensions
+
+public static class StringExtensions
+{
+    public static bool IsMissing([NotNullWhen(false)] this string? value)
     {
-        public static bool IsMissing([NotNullWhen(false)] this string? value)
-        {
-            return string.IsNullOrWhiteSpace(value);
-        }
+        return string.IsNullOrWhiteSpace(value);
     }
 }

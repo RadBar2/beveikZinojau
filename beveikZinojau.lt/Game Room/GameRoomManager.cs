@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+namespace beveikZinojau.lt.GameRoom;
+
 public class GameRoomManager
 {
     private readonly ConcurrentDictionary<string, GameRoom> _rooms = new();

@@ -1,3 +1,4 @@
+using beveikZinojau.lt.GameRoom;
 using beveikZinojau.lt.Scoring;
 using beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
 
@@ -9,14 +10,14 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddScoped<IStatsTracker,StatsTracker>();
+        services.AddScoped<IStatsTracker, StatsTracker>();
 
         var scoringConfig = configuration
             .GetSection("Scoring")
             .Get<ScoringConfig>() ?? new ScoringConfig();
 
         services.AddSingleton(scoringConfig);
-        services.AddSingleton<IScoringCalculator,ScoringCalculator>();
+        services.AddSingleton<IScoringCalculator, ScoringCalculator>();
 
         services.AddSingleton<GameRoomManager>();
 

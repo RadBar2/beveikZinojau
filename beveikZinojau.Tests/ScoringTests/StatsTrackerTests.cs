@@ -1,4 +1,4 @@
-﻿using beveikZinojau.lt.Data;
+using beveikZinojau.lt.Data;
 using beveikZinojau.lt.Data.DBClasses;
 using beveikZinojau.lt.Models.Enums;
 using beveikZinojau.lt.Scoring;
@@ -6,8 +6,8 @@ using beveikZinojau.lt.Scoring;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace beveikZinojau.Tests.ScoringTests
-{
+namespace beveikZinojau.Tests.ScoringTests;
+
     public class StatsTrackerTests : IAsyncLifetime
     {
         private NpgsqlConnection connection = null!;
@@ -31,8 +31,8 @@ namespace beveikZinojau.Tests.ScoringTests
             await db.Database.UseTransactionAsync(transaction);
 
 
-            tracker = new StatsTracker(db);
-        }
+        tracker = new StatsTracker(db);
+    }
 
         public async Task DisposeAsync()
         {
@@ -41,7 +41,7 @@ namespace beveikZinojau.Tests.ScoringTests
             await connection.DisposeAsync();
         }
 
-        //helpers
+    //helpers
 
 
 
@@ -53,28 +53,28 @@ namespace beveikZinojau.Tests.ScoringTests
             return user;
         }
 
-        private static AppGameResults MakeResult(
-            string userId, int categoryId, int score,
-            int answered = 10, int correct = 7, double seconds = 20.0)
+    private static AppGameResults MakeResult(
+        string userId, int categoryId, int score,
+        int answered = 10, int correct = 7, double seconds = 20.0)
+    {
+        return new AppGameResults
         {
-            return new AppGameResults
-            {
-                UserId = userId,
-                CategoryId = categoryId,
-                Difficulty = DifficultyLevel.Easy,
-                Score = score,
-                QuestionsAnswered = answered,
-                CorrectAnswers = correct,
-                TotalAnswerTimeSeconds = seconds
-            };
-        }
+            UserId = userId,
+            CategoryId = categoryId,
+            Difficulty = DifficultyLevel.Easy,
+            Score = score,
+            QuestionsAnswered = answered,
+            CorrectAnswers = correct,
+            TotalAnswerTimeSeconds = seconds
+        };
+    }
 
-        private AppUserStats GetStats(string userId, int categoryId)
-        {
-            return db.UserStats.Single(s => s.UserId == userId && s.CategoryId == categoryId);
-        }
+    private AppUserStats GetStats(string userId, int categoryId)
+    {
+        return db.UserStats.Single(s => s.UserId == userId && s.CategoryId == categoryId);
+    }
 
-        //GetOrCreateCategoryId
+    //GetOrCreateCategoryId
 
         [Fact]
         public async Task GetOrCreateCategoryId_NewCategory_CreatesCategory()
@@ -113,7 +113,7 @@ namespace beveikZinojau.Tests.ScoringTests
             Assert.Equal(2, db.Categories.Count(c => c.CategoryName == mathName || c.CategoryName == historyName));
         }
 
-        //RecordGame
+    //RecordGame
 
         [Fact]
         public async Task RecordGame_FirstGame_SavesResultAndCreatesStats()
@@ -157,51 +157,50 @@ namespace beveikZinojau.Tests.ScoringTests
             Assert.Equal(35.5, stats.TotalAnswerTimeSeconds);
         }
 
-        [Theory]
-        [InlineData(100, 1, 0)]
-        [InlineData(1, 1, 0)]
-        [InlineData(0, 0, 1)]
-        [InlineData(-5, 0, 1)]
-        public async Task RecordGame_Score_DecidesWinOrLoss(int score, int expectedWins, int expectedLosses)
-        {
-            AppUser user = AddUser("User1");
-            int categoryId = await tracker.GetOrCreateCategoryIdAsync("Math");
+    [Theory]
+    [InlineData(100, 1, 0)]
+    [InlineData(1, 1, 0)]
+    [InlineData(0, 0, 1)]
+    [InlineData(-5, 0, 1)]
+    public async Task RecordGame_Score_DecidesWinOrLoss(int score, int expectedWins, int expectedLosses)
+    {
+        AppUser user = AddUser("User1");
+        int categoryId = await tracker.GetOrCreateCategoryIdAsync("Math");
 
-            await tracker.RecordGameAsync(MakeResult(user.Id, categoryId, score));
+        await tracker.RecordGameAsync(MakeResult(user.Id, categoryId, score));
 
-            AppUserStats stats = GetStats(user.Id, categoryId);
-            Assert.Equal(expectedWins, stats.GamesWon);
-            Assert.Equal(expectedLosses, stats.GamesLost);
-        }
+        AppUserStats stats = GetStats(user.Id, categoryId);
+        Assert.Equal(expectedWins, stats.GamesWon);
+        Assert.Equal(expectedLosses, stats.GamesLost);
+    }
 
-        [Fact]
-        public async Task RecordGame_DifferentCategories_CreatesSeparateStatsRows()
-        {
-            AppUser user = AddUser("User1");
-            int math = await tracker.GetOrCreateCategoryIdAsync("Math");
-            int history = await tracker.GetOrCreateCategoryIdAsync("History");
+    [Fact]
+    public async Task RecordGame_DifferentCategories_CreatesSeparateStatsRows()
+    {
+        AppUser user = AddUser("User1");
+        int math = await tracker.GetOrCreateCategoryIdAsync("Math");
+        int history = await tracker.GetOrCreateCategoryIdAsync("History");
 
-            await tracker.RecordGameAsync(MakeResult(user.Id, math, score: 50));
-            await tracker.RecordGameAsync(MakeResult(user.Id, history, score: 30));
+        await tracker.RecordGameAsync(MakeResult(user.Id, math, score: 50));
+        await tracker.RecordGameAsync(MakeResult(user.Id, history, score: 30));
 
             Assert.Equal(2, db.UserStats.Count(s => s.UserId == user.Id));
             Assert.Equal(50L, GetStats(user.Id, math).TotalScore);
             Assert.Equal(30L, GetStats(user.Id, history).TotalScore);
         }
 
-        [Fact]
-        public async Task RecordGame_DifferentUsers_CreatesSeparateStatsRows()
-        {
-            AppUser first = AddUser("User1");
-            AppUser second = AddUser("User2");
-            int categoryId = await tracker.GetOrCreateCategoryIdAsync("Math");
+    [Fact]
+    public async Task RecordGame_DifferentUsers_CreatesSeparateStatsRows()
+    {
+        AppUser first = AddUser("User1");
+        AppUser second = AddUser("User2");
+        int categoryId = await tracker.GetOrCreateCategoryIdAsync("Math");
 
-            await tracker.RecordGameAsync(MakeResult(first.Id, categoryId, score: 50));
-            await tracker.RecordGameAsync(MakeResult(second.Id, categoryId, score: 70));
+        await tracker.RecordGameAsync(MakeResult(first.Id, categoryId, score: 50));
+        await tracker.RecordGameAsync(MakeResult(second.Id, categoryId, score: 70));
 
             Assert.Equal(2, db.UserStats.Count(s => s.UserId == first.Id || s.UserId == second.Id));
             Assert.Equal(50L, GetStats(first.Id, categoryId).TotalScore);
             Assert.Equal(70L, GetStats(second.Id, categoryId).TotalScore);
         }
     }
-}

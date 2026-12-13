@@ -1,147 +1,145 @@
-using beveikZinojau.lt.Models.Records;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using beveikZinojau.lt.Models.Records;
 
-namespace beveikZinojau.lt.Models
+namespace beveikZinojau.lt.Models;
+
+public class GameSession<TKey> where TKey : notnull, IEquatable<TKey>
 {
-    public class GameSession<TKey> where TKey : notnull, IEquatable<TKey>
+
+    protected readonly object _sync = new();
+    private readonly HashSet<TKey> _usedQuestions = new();
+    private readonly Dictionary<Guid, PlayerProgress> _players = new();
+
+
+    private int _generatedQuestions = 0;
+    public int QuestionCount { get; }
+    public string? UserId { get; }
+    public bool? IsMultiplayer { get; }
+
+    public GameSession(int questionCount, string? userId, bool? isMultiplayer = null)
     {
+        QuestionCount = questionCount;
+        UserId = userId;
+        IsMultiplayer = isMultiplayer;
+    }
 
-        protected readonly object _sync = new();
-        private readonly HashSet<TKey> usedQuestions = new();
-        private readonly Dictionary<Guid, PlayerProgress> players = new();
-
-
-        private int generatedQuestions = 0;
-        public int QuestionCount { get; }
-        public string? UserId { get; }
-        public bool? IsMultiplayer { get; }
-
-        public GameSession(int questionCount, string? userId, bool? isMultiplayer = null)
+    public bool TryRecordQuestion(
+        TKey questionKey,
+        out int questionNumber)
+    {
+        lock (_sync)
         {
-            QuestionCount = questionCount;
-            UserId = userId;
-            IsMultiplayer = isMultiplayer;
-        }
-
-        public bool TryRecordQuestion(
-            TKey questionKey,
-            out int questionNumber)
-        {
-            lock (_sync)
+            if (_generatedQuestions >= QuestionCount ||
+                !_usedQuestions.Add(questionKey))
             {
-                if (generatedQuestions >= QuestionCount ||
-                    !usedQuestions.Add(questionKey))
-                {
-                    questionNumber = 0;
-                    return false;
-                }
-
-                generatedQuestions++;
-                questionNumber = generatedQuestions;
-                return true;
+                questionNumber = 0;
+                return false;
             }
-        }
 
-
-        public Guid AddPlayer()
-        {
-            lock (_sync)
-            {
-                Guid playerId = Guid.NewGuid();
-                players.Add(playerId, new PlayerProgress());
-
-                return playerId;
-            }
-        }
-
-        public bool HasPlayer(Guid playerId)
-        {
-            lock (_sync)
-            {
-                return players.ContainsKey(playerId);
-            }
-        }
-
-        public int RecordAnswer(Guid playerId, bool isCorrect, int points, double answerTimeSeconds)
-        {
-            return RecordAnswerWithStats(playerId, isCorrect, points, answerTimeSeconds).Points;
-        }
-
-        public PlayerStats RecordAnswerWithStats(Guid playerId, bool isCorrect, int points, double answerTimeSeconds)
-        {
-            lock (_sync)
-            {
-                PlayerProgress progress = players[playerId];
-                progress.RecordAnswer(isCorrect, points, answerTimeSeconds);
-
-                return PlayerStats.FromProgress(progress);
-            }
-        }
-
-        public PlayerStats? GetPlayerStats(Guid playerId)
-        {
-            lock (_sync)
-            {
-                if (!players.TryGetValue(playerId, out var progress))
-                    return null;
-
-                return PlayerStats.FromProgress(progress);
-            }
-        }
-
-        //For specific stats
-        public TResult? Project<TResult>(Guid playerId, Func<PlayerStats, TResult> projector)
-        {
-            ArgumentNullException.ThrowIfNull(projector);
-
-            var stats = GetPlayerStats(playerId);
-            return stats is { } s ? projector(s) : default;
-        }
-
-        //True only for the first caller
-        public bool TryMarkSaved(Guid playerId)
-        {
-            lock (_sync)
-            {
-                if (!players.TryGetValue(playerId, out var progress) || progress.Saved)
-                    return false;
-                progress.Saved = true;
-                return true;
-            }
-        }
-
-        // Used when the database write failed so the save can be retried
-        public void UnmarkSaved(Guid playerId)
-        {
-            lock (_sync)
-            {
-                if (players.TryGetValue(playerId, out var progress))
-                    progress.Saved = false;
-            }
-        }
-        public bool IsFull
-        {
-            get
-            {
-                lock (_sync)
-                    return generatedQuestions >= QuestionCount;
-            }
+            _generatedQuestions++;
+            questionNumber = _generatedQuestions;
+            return true;
         }
     }
 
-    public class GameSession<TKey, TCategory> : GameSession<TKey> 
-        where TKey : notnull, IEquatable<TKey>
-    {
-        public IReadOnlyList<TCategory> Categories { get; }
-        public GameSession(int questionCount, IEnumerable<TCategory> categories, string? userId, bool? isMultiplayer = null)
-            : base(questionCount, userId, isMultiplayer)
-        {
-            ArgumentNullException.ThrowIfNull(categories);
-            Categories = Array.AsReadOnly(categories.ToArray());
-        }
 
+    public Guid AddPlayer()
+    {
+        lock (_sync)
+        {
+            Guid playerId = Guid.NewGuid();
+            _players.Add(playerId, new PlayerProgress());
+
+            return playerId;
+        }
+    }
+
+    public bool HasPlayer(Guid playerId)
+    {
+        lock (_sync)
+        {
+            return _players.ContainsKey(playerId);
+        }
+    }
+
+    public int RecordAnswer(Guid playerId, bool isCorrect, int points, double answerTimeSeconds)
+    {
+        return RecordAnswerWithStats(playerId, isCorrect, points, answerTimeSeconds).Points;
+    }
+
+    public PlayerStats RecordAnswerWithStats(Guid playerId, bool isCorrect, int points, double answerTimeSeconds)
+    {
+        lock (_sync)
+        {
+            PlayerProgress progress = _players[playerId];
+            progress.RecordAnswer(isCorrect, points, answerTimeSeconds);
+
+            return PlayerStats.FromProgress(progress);
+        }
+    }
+
+    public PlayerStats? GetPlayerStats(Guid playerId)
+    {
+        lock (_sync)
+        {
+            if (!_players.TryGetValue(playerId, out var progress))
+                return null;
+
+            return PlayerStats.FromProgress(progress);
+        }
+    }
+
+    //For specific stats
+    public TResult? Project<TResult>(Guid playerId, Func<PlayerStats, TResult> projector)
+    {
+        ArgumentNullException.ThrowIfNull(projector);
+
+        var stats = GetPlayerStats(playerId);
+        return stats is { } s ? projector(s) : default;
+    }
+
+    //True only for the first caller
+    public bool TryMarkSaved(Guid playerId)
+    {
+        lock (_sync)
+        {
+            if (!_players.TryGetValue(playerId, out var progress) || progress.Saved)
+                return false;
+            progress.Saved = true;
+            return true;
+        }
+    }
+
+    // Used when the database write failed so the save can be retried
+    public void UnmarkSaved(Guid playerId)
+    {
+        lock (_sync)
+        {
+            if (_players.TryGetValue(playerId, out var progress))
+                progress.Saved = false;
+        }
+    }
+    public bool IsFull
+    {
+        get
+        {
+            lock (_sync)
+                return _generatedQuestions >= QuestionCount;
+        }
+    }
+}
+
+public class GameSession<TKey, TCategory> : GameSession<TKey>
+    where TKey : notnull, IEquatable<TKey>
+{
+    public IReadOnlyList<TCategory> Categories { get; }
+    public GameSession(int questionCount, IEnumerable<TCategory> categories, string? userId, bool? isMultiplayer = null)
+        : base(questionCount, userId, isMultiplayer)
+    {
+        ArgumentNullException.ThrowIfNull(categories);
+        Categories = Array.AsReadOnly(categories.ToArray());
     }
 
 }

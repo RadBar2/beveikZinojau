@@ -1,17 +1,16 @@
-namespace beveikZinojau.lt.Services.Geography.GeoGameEnum
+namespace beveikZinojau.lt.Services.Geography.GeoGameEnum;
+
+
+
+public enum GeoGameError
 {
-
-
-    public enum GeoGameError
-    {
-        None,
-        SessionNotFound,
-        PlayerNotFound,
-        QuestionNotFound,
-        WrongSession,
-        MissingAnswer,
-        InvalidOption,
-        AlreadyAnswered,
-        RoundNotFinished
-    }
+    None,
+    SessionNotFound,
+    PlayerNotFound,
+    QuestionNotFound,
+    WrongSession,
+    MissingAnswer,
+    InvalidOption,
+    AlreadyAnswered,
+    RoundNotFinished
 }
