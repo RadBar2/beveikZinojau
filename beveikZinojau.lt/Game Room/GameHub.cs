@@ -14,6 +14,8 @@ using beveikZinojau.lt.Services.Accentuation.AccentuationGameModels;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
 
+namespace beveikZinojau.lt.GameRoom;
+
 public class GameHub : Hub
 {
     private readonly GameRoomManager _roomManager;

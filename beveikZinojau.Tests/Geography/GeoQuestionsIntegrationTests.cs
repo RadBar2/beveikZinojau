@@ -39,4 +39,3 @@ public class GeoQuestionsIntegrationTests
         Assert.NotEqual(Guid.Empty, session.PlayerId);
     }
 }
-

@@ -1,9 +1,9 @@
 using beveikZinojau.lt.Data.DBClasses;
-using beveikZinojau.lt.Services.Geography.GeoGameEnum;
-using beveikZinojau.lt.Services.Geography.GeoGameRecords;
-using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using beveikZinojau.lt.Scoring.Geography;
 using beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
+using beveikZinojau.lt.Services.Geography.GeoGameEnum;
+using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
+using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 
 namespace beveikZinojau.lt.Services.Geography;
 

@@ -1,3 +1,4 @@
+using beveikZinojau.lt.GameRoom;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Moq;

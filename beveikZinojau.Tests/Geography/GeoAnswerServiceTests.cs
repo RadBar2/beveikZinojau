@@ -1,128 +1,150 @@
-using beveikZinojau.lt.Exceptions;
 using beveikZinojau.lt.Models;
+using beveikZinojau.lt.Models.Enums;
+using beveikZinojau.lt.Models.Structs;
+using beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
 using beveikZinojau.lt.Services.Geography;
+using beveikZinojau.lt.Services.Geography.GeoGameEnum;
 using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using beveikZinojau.lt.Services.Geography.GeoGameModels;
-using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
 
 namespace beveikZinojau.Tests.Geography;
 
 [Trait("Category", "Unit")]
-public class GeoQuestionServiceTests
+public class GeoAnswerServiceTests : IDisposable
 {
+    private readonly MemoryCache _cache = new(new MemoryCacheOptions());
     private readonly Mock<IGeoSessionService> _sessions = new(MockBehavior.Strict);
-    private readonly Mock<IGeoQuestionGenerator> _generator = new(MockBehavior.Strict);
-    private readonly Mock<ICountryRepository> _repository = new(MockBehavior.Strict);
+    private readonly Mock<IScoringCalculator> _scoring = new(MockBehavior.Strict);
     private readonly Guid _sessionId = Guid.NewGuid();
+    private readonly Guid _questionId = Guid.NewGuid();
 
-    private GeoQuestionService Create(IMemoryCache cache) =>
-        new(_sessions.Object, _generator.Object, cache, _repository.Object);
+    private GeoAnswerService Create() => new(_sessions.Object, _cache, _scoring.Object);
 
-    private GameSession<GeoQuestionKey, string> SetSession(int count = 2)
+    private (GameSession<GeoQuestionKey, string> Session, GeoAnswerRequest Request) Arrange(
+        int? option = 0, bool multiplayer = false, bool storeQuestion = true, bool wrongSession = false)
     {
-        var session = new GameSession<GeoQuestionKey, string>(count, ["capital"], null, false, 42);
+        var session = new GameSession<GeoQuestionKey, string>(3, ["capital"], null, multiplayer, 42);
+        var playerId = session.AddPlayer();
         _sessions.Setup(s => s.GetSession(_sessionId)).Returns(session);
-        return session;
-    }
-
-    private static GeneratedGeoQuestion Candidate(string iso = "LT") =>
-        new(new GeoQuestionKey(iso, "capital"), "capital", "Test question", null,
-            ["Vilnius", "Ryga", "Roma", "Paryžius"], 0);
-
-    private void SetCandidates(params GeneratedGeoQuestion[] candidates)
-    {
-        IReadOnlyList<Country> countries = new[] { new Country { Iso2 = "LT", Name = "Lietuva", Capital = "Vilnius" } };
-        _repository.Setup(r => r.GetCountriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(countries);
-        _generator.Setup(g => g.GenerateCandidates(It.IsAny<IReadOnlyList<string>>(), countries, It.IsAny<Random?>()))
-            .Returns(candidates);
+        if (storeQuestion)
+        {
+            _cache.Set($"geo-question:{_questionId}", new StoredGeoQuestion
+            {
+                SessionId = wrongSession ? Guid.NewGuid() : _sessionId,
+                QuestionType = "capital",
+                CorrectOptionIndex = 0,
+                Options = ["Vilnius", "Ryga", "Roma", "Paryžius"]
+            });
+        }
+        return (session, new GeoAnswerRequest
+        {
+            PlayerId = playerId, QuestionId = _questionId, SelectedOptionIndex = option
+        });
     }
 
     [Fact]
-    public async Task GetQuestion_MissingSession_DoesNotAccessRepository()
+    public void CheckAnswer_MissingSession_ReturnsError()
     {
-        using var cache = new MemoryCache(new MemoryCacheOptions());
         _sessions.Setup(s => s.GetSession(_sessionId)).Returns((GameSession<GeoQuestionKey, string>?)null);
-        var (question, missing) = await Create(cache).GetQuestionAsync(_sessionId);
-        Assert.Null(question);
-        Assert.True(missing);
-        _repository.VerifyNoOtherCalls();
-        _generator.VerifyNoOtherCalls();
+        var (answer, error) = Create().CheckAnswer(_sessionId, new GeoAnswerRequest());
+        Assert.Null(answer);
+        Assert.Equal(GeoGameError.SessionNotFound, error);
+        _scoring.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task GetQuestion_FullSession_DoesNotAccessRepository()
+    public void CheckAnswer_MissingPlayer_ReturnsError()
     {
-        using var cache = new MemoryCache(new MemoryCacheOptions());
-        var session = SetSession(1);
-        Assert.True(session.TryRecordQuestion(new GeoQuestionKey("LT", "capital"), out _));
-        var (question, missing) = await Create(cache).GetQuestionAsync(_sessionId);
-        Assert.Null(question);
-        Assert.False(missing);
-        _repository.VerifyNoOtherCalls();
-        _generator.VerifyNoOtherCalls();
+        var (_, request) = Arrange();
+        request.PlayerId = Guid.NewGuid();
+        var (answer, error) = Create().CheckAnswer(_sessionId, request);
+        Assert.Null(answer);
+        Assert.Equal(GeoGameError.PlayerNotFound, error);
+        _scoring.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task GetQuestion_EmptyRepository_ThrowsCustomException()
+    public void CheckAnswer_MissingQuestion_ReturnsError()
     {
-        using var cache = new MemoryCache(new MemoryCacheOptions());
-        SetSession();
-        _repository.Setup(r => r.GetCountriesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<Country>)Array.Empty<Country>());
-        var exception = await Assert.ThrowsAsync<InvalidGameDataException>(
-            async () => { await Create(cache).GetQuestionAsync(_sessionId); });
-        Assert.Equal("Countries", exception.record);
-        _generator.VerifyNoOtherCalls();
+        var (_, request) = Arrange(storeQuestion: false);
+        var (answer, error) = Create().CheckAnswer(_sessionId, request);
+        Assert.Null(answer);
+        Assert.Equal(GeoGameError.QuestionNotFound, error);
+        _scoring.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task GetQuestion_GeneratedCandidate_ReturnsAndCachesQuestion()
+    public void CheckAnswer_QuestionFromAnotherSession_ReturnsError()
     {
-        using var cache = new MemoryCache(new MemoryCacheOptions());
-        SetSession();
-        var candidate = Candidate();
-        SetCandidates(candidate);
-        var (question, missing) = await Create(cache).GetQuestionAsync(_sessionId);
-        Assert.False(missing);
-        Assert.NotNull(question);
-        Assert.Equal(1, question.QuestionNumber);
-        Assert.Equal(2, question.TotalQuestions);
-        Assert.Equal(candidate.Text, question.Text);
-        Assert.Equal(candidate.Options, question.Options);
-        Assert.Equal(15.0, question.TimeLimitSeconds);
-        Assert.True(cache.TryGetValue<StoredGeoQuestion>($"geo-question:{question.QuestionId}", out var stored));
-        Assert.NotNull(stored);
-        Assert.Equal(_sessionId, stored.SessionId);
-        Assert.Equal(candidate.CorrectOptionIndex, stored.CorrectOptionIndex);
-        _repository.Verify(r => r.GetCountriesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        _generator.Verify(g => g.GenerateCandidates(It.IsAny<IReadOnlyList<string>>(), It.IsAny<IReadOnlyList<Country>>(), It.IsAny<Random?>()), Times.Once);
+        var (_, request) = Arrange(wrongSession: true);
+        var (answer, error) = Create().CheckAnswer(_sessionId, request);
+        Assert.Null(answer);
+        Assert.Equal(GeoGameError.WrongSession, error);
+        _scoring.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public void CheckAnswer_InvalidOption_ReturnsError(int option)
+    {
+        var (_, request) = Arrange(option);
+        var (answer, error) = Create().CheckAnswer(_sessionId, request);
+        Assert.Null(answer);
+        Assert.Equal(GeoGameError.MissingAnswer, error);
+        _scoring.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task GetQuestion_DuplicateCandidate_SkipsToUnusedCandidate()
+    public void CheckAnswer_MultiplayerNotStarted_ReturnsRoundNotFinished()
     {
-        using var cache = new MemoryCache(new MemoryCacheOptions());
-        var session = SetSession();
-        Assert.True(session.TryRecordQuestion(Candidate().Key, out _));
-        var next = Candidate("LV") with { Text = "Next question" };
-        SetCandidates(Candidate(), next);
-        var (question, missing) = await Create(cache).GetQuestionAsync(_sessionId);
-        Assert.False(missing);
-        Assert.NotNull(question);
-        Assert.Equal(2, question.QuestionNumber);
-        Assert.Equal(next.Text, question.Text);
+        var (_, request) = Arrange(multiplayer: true);
+        var (answer, error) = Create().CheckAnswer(_sessionId, request);
+        Assert.Null(answer);
+        Assert.Equal(GeoGameError.RoundNotFinished, error);
+        _scoring.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task GetQuestion_NoCandidates_ReturnsNullWithoutMissingSession()
+    public void CheckAnswer_CorrectAnswer_UsesScoringAndUpdatesStreakOnce()
     {
-        using var cache = new MemoryCache(new MemoryCacheOptions());
-        SetSession();
-        SetCandidates();
-        var (question, missing) = await Create(cache).GetQuestionAsync(_sessionId);
-        Assert.Null(question);
-        Assert.False(missing);
+        var (session, request) = Arrange();
+        _scoring.Setup(s => s.Calculate(true, DifficultyLevel.Easy, It.IsAny<AnswerTiming>())).Returns(80);
+        var service = Create();
+        var (answer, error) = service.CheckAnswer(_sessionId, request);
+        Assert.Equal(GeoGameError.None, error);
+        Assert.NotNull(answer);
+        Assert.True(answer.IsCorrect);
+        Assert.Equal(80, answer.PointsEarned);
+        Assert.Equal(80, answer.TotalPoints);
+        Assert.Equal(1, answer.CurrentStreak);
+        Assert.Equal(1, answer.BestStreak);
+        var (duplicate, duplicateError) = service.CheckAnswer(_sessionId, request);
+        Assert.Null(duplicate);
+        Assert.Equal(GeoGameError.AlreadyAnswered, duplicateError);
+        Assert.Equal(1, session.GetPlayerStats(request.PlayerId)!.Value.Answered);
+        _scoring.Verify(s => s.Calculate(true, DifficultyLevel.Easy, It.IsAny<AnswerTiming>()), Times.Once);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(null)]
+    public void CheckAnswer_WrongOrSkipped_ResetsStreak(int? option)
+    {
+        var (session, request) = Arrange(option);
+        session.RecordAnswer(request.PlayerId, true, 80, 1);
+        _scoring.Setup(s => s.Calculate(false, DifficultyLevel.Easy, It.IsAny<AnswerTiming>())).Returns(0);
+        var (answer, error) = Create().CheckAnswer(_sessionId, request);
+        Assert.Equal(GeoGameError.None, error);
+        Assert.NotNull(answer);
+        Assert.False(answer.IsCorrect);
+        Assert.Equal(0, answer.PointsEarned);
+        Assert.Equal(80, answer.TotalPoints);
+        Assert.Equal(0, answer.CurrentStreak);
+        Assert.Equal(1, answer.BestStreak);
+    }
+
+    public void Dispose() => _cache.Dispose();
 }
