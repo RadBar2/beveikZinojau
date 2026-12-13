@@ -21,7 +21,8 @@ public class GeoQuestionsIntegrationTests
                         new Dictionary<string, string?>
                         {
                             ["ConnectionStrings:DefaultConnection"] =
-                                "Host=127.0.0.1;Port=1;Database=unused_test_db;Username=test;Password=test"
+                                "Host=127.0.0.1;Port=1;Database=unused_test_db;Username=test;Password=test",
+                                ["Database:AutoMigrate"] = "false"
                         });
                 });
             });
