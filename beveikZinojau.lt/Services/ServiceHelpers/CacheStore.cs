@@ -37,7 +37,7 @@ namespace beveikZinojau.lt.Services.ServiceHelpers
         public (T? Item, TError error) GetOrError<TError>(Guid Id, TError notFound) where TError : struct, Enum
         {
             T? item = Get(Id);
-            if(item is null)
+            if (item is null)
             {
                 return (null, notFound);
             }

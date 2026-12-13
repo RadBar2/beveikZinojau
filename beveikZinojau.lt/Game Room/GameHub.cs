@@ -1,5 +1,10 @@
+using beveikZinojau.lt.Data;
+using beveikZinojau.lt.Data.DBClasses;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Security.Claims;
 using beveikZinojau.lt.Models;
+using beveikZinojau.lt.Models.Records;
 using beveikZinojau.lt.Services.Geography.GeoGameModels;
 using beveikZinojau.lt.Services.Mathematics.MathGameModels;
 using beveikZinojau.lt.Services.History;
@@ -14,18 +19,24 @@ public class GameHub : Hub
     private readonly GameRoomManager _roomManager;
     private readonly ILogger<GameHub> _logger;
     private readonly IMemoryCache? _cache;
+    private readonly IServiceScopeFactory? _scopeFactory;
 
-    public GameHub(GameRoomManager roomManager, ILogger<GameHub> logger, IMemoryCache? cache = null)
+    public GameHub(GameRoomManager roomManager, ILogger<GameHub> logger, IMemoryCache? cache = null,
+        IServiceScopeFactory? scopeFactory = null)
     {
         _roomManager = roomManager;
         _logger = logger;
         _cache = cache;
+        _scopeFactory = scopeFactory;
     }
 
     public async Task<string> CreateRoom(string username, string category)
     {
+        username = ResolveUsername(username);
+        if (category is not ("Geografija" or "Matematika" or "Istorija" or "Lietuvių kalba"))
+            throw new HubException("Unknown category.");
         var room = _roomManager.CreateRoom(category);
-        if (!room.TryJoin(Context.ConnectionId, username))
+        if (!room.TryJoin(Context.ConnectionId, username, Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)))
             throw new HubException("Could not create room.");
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.Group(room.Code).SendAsync("PlayerJoined", username);
@@ -35,9 +46,10 @@ public class GameHub : Hub
 
     public async Task<object?> JoinRoom(string roomCode, string username)
     {
+        username = ResolveUsername(username);
         roomCode = roomCode.ToUpperInvariant();
         var room = _roomManager.GetRoom(roomCode);
-        if (room is null || !room.TryJoin(Context.ConnectionId, username))
+        if (room is null || !room.TryJoin(Context.ConnectionId, username, Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)))
             return null;
         await Groups.AddToGroupAsync(Context.ConnectionId, roomCode);
         await Clients.Group(roomCode).SendAsync("PlayerJoined", username);
@@ -49,9 +61,11 @@ public class GameHub : Hub
         roomCode = roomCode.ToUpperInvariant();
         var room = _roomManager.GetRoom(roomCode);
         int seed = Random.Shared.Next();
-        if (room?.StartMatch(Context.ConnectionId, seed, questionCount) is null)
+        var match = room?.StartMatch(Context.ConnectionId, seed, questionCount);
+        if (match is null)
             throw new HubException("Only the host can start a new match with 1–100 questions.");
         await Clients.Group(roomCode).SendAsync("GameStarted", questionCount, questionTypes, levels, seed);
+        await PublishScoreboard(roomCode, match);
     }
 
     public async Task<object> PrepareRound(string roomCode, int seed, int number,
@@ -63,8 +77,8 @@ public class GameHub : Hub
             throw new HubException("Match not found.");
         try
         {
-            var (question, answered) = ResolveQuestion(room.Category, match.QuestionCount, sessionId, playerId, questionId);
-            DateTime startedAt = await match.Prepare(Context.ConnectionId, number, question, playerId, answered)
+            var (question, answered, readStats) = ResolveQuestion(room.Category, match.QuestionCount, sessionId, playerId, questionId);
+            DateTime startedAt = await match.Prepare(Context.ConnectionId, number, question, playerId, answered, readStats)
                 .WaitAsync(TimeSpan.FromSeconds(90), Context.ConnectionAborted);
             return new
             {
@@ -74,8 +88,13 @@ public class GameHub : Hub
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException)
         {
-            match.Cancel();
-            await Clients.Group(room.Code).SendAsync("GameCancelled", "Raundas nutrauktas: nepavyko sulaukti visų žaidėjų.", seed);
+            if (Context.ConnectionAborted.IsCancellationRequested)
+                await Leave(room, null);
+            else if (ex is TimeoutException && match.HasParticipant(Context.ConnectionId))
+            {
+                match.Cancel();
+                await Clients.Group(room.Code).SendAsync("GameCancelled", "Raundas nutrauktas: nepavyko sulaukti visų žaidėjų.", seed);
+            }
             throw new HubException("Could not synchronize the round.");
         }
     }
@@ -88,18 +107,24 @@ public class GameHub : Hub
             throw new HubException("Match not found.");
         try
         {
-            await match.Complete(Context.ConnectionId, number)
-                .WaitAsync(TimeSpan.FromSeconds(90), Context.ConnectionAborted);
+            var completion = match.Complete(Context.ConnectionId, number);
+            await PublishScoreboard(room.Code, match);
+            await completion.WaitAsync(TimeSpan.FromSeconds(90), Context.ConnectionAborted);
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException)
         {
-            match.Cancel();
-            await Clients.Group(room.Code).SendAsync("GameCancelled", "Raundas nutrauktas: nepavyko sulaukti visų atsakymų.", seed);
+            if (Context.ConnectionAborted.IsCancellationRequested)
+                await Leave(room, null);
+            else if (ex is TimeoutException && match.HasParticipant(Context.ConnectionId))
+            {
+                match.Cancel();
+                await Clients.Group(room.Code).SendAsync("GameCancelled", "Raundas nutrauktas: nepavyko sulaukti visų atsakymų.", seed);
+            }
             throw new HubException("Could not complete the round.");
         }
     }
 
-    private (MultiplayerTimedQuestion Question, Func<int?> AnsweredCount) ResolveQuestion(
+    private (MultiplayerTimedQuestion Question, Func<int?> AnsweredCount, Func<PlayerStats?> ReadStats) ResolveQuestion(
         string category, int count, Guid sessionId, Guid playerId, Guid questionId)
     {
         return category switch
@@ -112,7 +137,7 @@ public class GameHub : Hub
         };
     }
 
-    private (MultiplayerTimedQuestion Question, Func<int?> AnsweredCount) Resolve<TKey, TSession, TQuestion>(
+    private (MultiplayerTimedQuestion Question, Func<int?> AnsweredCount, Func<PlayerStats?> ReadStats) Resolve<TKey, TSession, TQuestion>(
         string prefix, int count, Guid sessionId, Guid playerId, Guid questionId)
         where TKey : notnull, IEquatable<TKey>
         where TSession : GameSession<TKey>
@@ -126,7 +151,7 @@ public class GameHub : Hub
         // Account-backed sessions must match the authenticated hub user.
         if (session.UserId != Context.User?.FindFirstValue(ClaimTypes.NameIdentifier))
             throw new InvalidOperationException("Session belongs to another user.");
-        return (question, () => session.GetPlayerStats(playerId)?.Answered);
+        return (question, () => session.GetPlayerStats(playerId)?.Answered, () => session.GetPlayerStats(playerId));
     }
 
     public async Task LeaveRoom(string roomCode, string username)
@@ -145,18 +170,73 @@ public class GameHub : Hub
 
     private async Task Leave(GameRoom room, string? expectedName)
     {
-        var (name, cancelledSeed, hostLeft) = room.LeaveConnection(Context.ConnectionId, expectedName);
+        var (name, newHost, empty, match) = room.LeaveConnection(Context.ConnectionId, expectedName);
         if (name is null) return;
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
         await Clients.Group(room.Code).SendAsync("PlayerLeft", name);
-        if (hostLeft)
+        if (empty)
         {
             _roomManager.CloseRoom(room.Code);
-            await Clients.Group(room.Code).SendAsync("RoomClosed");
+            return;
         }
-        else if (cancelledSeed.HasValue)
+        if (newHost is not null)
+            await Clients.Group(room.Code).SendAsync("HostChanged", newHost);
+        if (match is not null)
+            await PublishScoreboard(room.Code, match);
+    }
+
+    private string ResolveUsername(string supplied)
+    {
+        string name = (Context.User?.Identity?.IsAuthenticated == true
+            ? Context.User.Identity.Name ?? supplied : supplied).Trim();
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
+            throw new HubException("Invalid username.");
+        return name;
+    }
+
+    public async Task<MultiplayerScoreboard> GetScoreboard(string roomCode, int seed)
+    {
+        var room = _roomManager.GetRoom(roomCode.ToUpperInvariant());
+        var match = room?.GetMatch(Context.ConnectionId, seed);
+        if (match is null)
+            throw new HubException("Match not found.");
+        await PersistOutcomes(match);
+        return match.GetScoreboard();
+    }
+
+    private async Task PublishScoreboard(string roomCode, MultiplayerMatch match)
+    {
+        await PersistOutcomes(match);
+        await Clients.Group(roomCode).SendAsync("ScoreboardUpdated", match.GetScoreboard());
+    }
+
+    private async Task PersistOutcomes(MultiplayerMatch match)
+    {
+        if (_scopeFactory is null || !match.GetScoreboard().Finished) return;
+        try
         {
-            await Clients.Group(room.Code).SendAsync("GameCancelled", "Žaidėjas atsijungė. Žaidimas nutrauktas.", cancelledSeed.Value);
+            await match.SaveOutcomesAsync(async outcomes =>
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var existing = await db.MultiplayerOutcomes
+                    .Where(o => o.MatchId == match.MatchId)
+                    .Select(o => o.UserId).ToListAsync();
+                foreach (var outcome in outcomes.Where(o => !existing.Contains(o.UserId)))
+                    db.MultiplayerOutcomes.Add(new AppMultiplayerOutcome
+                    {
+                        MatchId = outcome.MatchId,
+                        UserId = outcome.UserId,
+                        Won = outcome.Won,
+                        Left = outcome.Left
+                    });
+                await db.SaveChangesAsync();
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not save multiplayer outcomes for {MatchId}", match.MatchId);
+            // Game results are still shown. The next scoreboard request can retry.
         }
     }
 }

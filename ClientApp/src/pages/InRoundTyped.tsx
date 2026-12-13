@@ -56,6 +56,7 @@ export default function InRoundTyped({
   isMultiplayer = false,
   roomCode,
   onAbort,
+  onFinished,
   onBack,
 }: {
   apiPath: string;
@@ -65,6 +66,7 @@ export default function InRoundTyped({
   isMultiplayer?: boolean;
   roomCode?: string | null;
   onAbort?: () => void;
+  onFinished?: (saved: boolean) => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -189,9 +191,11 @@ export default function InRoundTyped({
       const url = `${apiPath}/session/${session.sessionId}`;
 
       if (question.questionNumber === question.totalQuestions) {
-        setResult(
-          await api<Result>(`${url}/result?playerId=${session.playerId}`),
+        const finalResult = await api<Result>(
+          `${url}/result?playerId=${session.playerId}`,
         );
+        setResult(finalResult);
+        if (roomCode) onFinished?.(finalResult.saved);
       } else {
         const q = await api<Question>(`${url}/questions`, {});
         const sharedDeadline = await prepareMultiplayerRound(
@@ -210,7 +214,7 @@ export default function InRoundTyped({
     } finally {
       setBusy(false);
     }
-  }, [session, question, answer, busy, roomCode, seed, apiPath]);
+  }, [session, question, answer, busy, roomCode, seed, apiPath, onFinished]);
 
   const autoAdvanced = useRef<string | null>(null);
   useEffect(() => {
@@ -226,7 +230,7 @@ export default function InRoundTyped({
   return (
     <main>
       <button onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}>
-        Grįžti į lobby
+        {roomCode && !result ? "Išeiti iš žaidimo" : "Grįžti į kambarį"}
       </button>
 
       {error && <p>Klaida: {error}</p>}
@@ -234,10 +238,10 @@ export default function InRoundTyped({
       {result ? (
         <>
           <h2>
-            Rezultatas: {result.correctAnswers}/{result.totalQuestions}
+            Teisingai: {result.correctAnswers}/{result.totalQuestions}
           </h2>
           <h3>Taškai: {result.totalPoints}</h3>
-          <p>🔥 Geriausia teisingų atsakymų serija: {result.bestStreak}</p>
+          <p>🔥 Daugiausia teisingų atsakymų iš eilės: {result.bestStreak}</p>
           <p>
             {result.saved
               ? "Rezultatas išsaugotas tavo profilyje."
@@ -287,11 +291,11 @@ export default function InRoundTyped({
             <>
               <p>
                 {answer.isCorrect ? "Teisingai!" : "Neteisingai!"} +
-                {answer.pointsEarned} points.
+                {answer.pointsEarned} tšk.
               </p>
               <p>Teisingas atsakymas: {answer.correctAnswer}</p>
               {roomCode && !error ? (
-                <p>Laukiama kitų žaidėjų...</p>
+                <p>Palauk, kol kiti atsakys...</p>
               ) : (
                 <button disabled={busy} onClick={next}>
                   Toliau

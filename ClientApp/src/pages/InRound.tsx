@@ -53,6 +53,7 @@ export default function InRound({
   isMultiplayer = false,
   roomCode,
   onAbort,
+  onFinished,
   onBack,
 }: {
   questionCount: number;
@@ -61,6 +62,7 @@ export default function InRound({
   isMultiplayer?: boolean;
   roomCode?: string | null;
   onAbort?: () => void;
+  onFinished?: (saved: boolean) => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -186,9 +188,11 @@ export default function InRound({
       const url = `/api/geoquestions/session/${session.sessionId}`;
 
       if (question.questionNumber === question.totalQuestions) {
-        setResult(
-          await api<Result>(`${url}/result?playerId=${session.playerId}`),
+        const finalResult = await api<Result>(
+          `${url}/result?playerId=${session.playerId}`,
         );
+        setResult(finalResult);
+        if (roomCode) onFinished?.(finalResult.saved);
       } else {
         const nextQuestion = await api<Question>(`${url}/questions`, {});
         const sharedDeadline = await prepareMultiplayerRound(
@@ -208,7 +212,7 @@ export default function InRound({
     } finally {
       setBusy(false);
     }
-  }, [session, question, answer, busy, roomCode, seed]);
+  }, [session, question, answer, busy, roomCode, seed, onFinished]);
 
   const autoAdvanced = useRef<string | null>(null);
   useEffect(() => {
@@ -240,7 +244,7 @@ export default function InRound({
           className="acc-back-btn"
           onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}
         >
-          ← Grįžti į kambarį
+          {roomCode && !result ? "← Išeiti iš žaidimo" : "← Grįžti į kambarį"}
         </button>
         {question && !result && (
           <div className="acc-stats-bar">
@@ -257,7 +261,7 @@ export default function InRound({
 
       {result ? (
         <div className="acc-card">
-          <h2>Raundas baigtas!</h2>
+          <h2>Žaidimas baigtas!</h2>
           <p className="acc-result-score">
             Teisingai:{" "}
             <strong>
@@ -267,7 +271,7 @@ export default function InRound({
           <h3 className="acc-result-points">
             Iš viso taškų: {result.totalPoints}
           </h3>
-          <p>🔥 Geriausia teisingų atsakymų serija: {result.bestStreak}</p>
+          <p>🔥 Daugiausia teisingų atsakymų iš eilės: {result.bestStreak}</p>
           <p>
             {result.saved
               ? "Rezultatas išsaugotas tavo profilyje."
@@ -315,7 +319,7 @@ export default function InRound({
 
           {!answer && secondsLeft === 0 && error && (
             <button disabled={busy} onClick={() => void choose(null)}>
-              Bandyti užbaigti klausimą dar kartą
+              Bandyti dar kartą
             </button>
           )}
 
@@ -335,7 +339,7 @@ export default function InRound({
                       : `Neteisingai! Teisingas atsakymas: ${question.options[answer.correctOptionIndex]}`}
               </p>
               {roomCode && !error ? (
-                <p>Laukiama kitų žaidėjų...</p>
+                <p>Palauk, kol kiti atsakys...</p>
               ) : (
                 <button
                   className="start-game-button"

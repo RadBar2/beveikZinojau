@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography.X509Certificates;
 using beveikZinojau.lt.Models;
@@ -17,6 +16,7 @@ namespace beveikZinojau.lt.Data
         public DbSet<AppQuestionText> QuestionTexts { get; set; } = default!;
         public DbSet<AppCategory> Categories { get; set; } = default!;
         public DbSet<AppGameResults> GameResults { get; set; } = default!;
+        public DbSet<AppMultiplayerOutcome> MultiplayerOutcomes { get; set; } = default!;
         public DbSet<AppUserStats> UserStats { get; set; } = default!;
         public DbSet<Country> Countries { get; set; } = default!;
         public DbSet<HistoryEvent> HistoryEvents { get; set; } = default!;

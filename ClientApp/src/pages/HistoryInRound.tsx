@@ -57,6 +57,7 @@ export default function HistoryInRound({
   isMultiplayer = false,
   roomCode,
   onAbort,
+  onFinished,
   onBack,
 }: {
   questionCount: number;
@@ -67,6 +68,7 @@ export default function HistoryInRound({
   isMultiplayer?: boolean;
   roomCode?: string | null;
   onAbort?: () => void;
+  onFinished?: (saved: boolean) => void;
   onBack: () => void;
 }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -199,11 +201,11 @@ export default function HistoryInRound({
       await completeMultiplayerRound(roomCode, seed, question.questionNumber);
       const sessionUrl = `/api/historyquestions/session/${session.sessionId}`;
       if (question.questionNumber === question.totalQuestions) {
-        setResult(
-          await api<Result>(
-            `${sessionUrl}/result?playerId=${session.playerId}`,
-          ),
+        const finalResult = await api<Result>(
+          `${sessionUrl}/result?playerId=${session.playerId}`,
         );
+        setResult(finalResult);
+        if (roomCode) onFinished?.(finalResult.saved);
       } else {
         const nextQuestion = await api<Question>(`${sessionUrl}/questions`, {});
         const sharedDeadline = await prepareMultiplayerRound(
@@ -222,7 +224,7 @@ export default function HistoryInRound({
     } finally {
       setBusy(false);
     }
-  }, [session, question, answer, busy, roomCode, seed]);
+  }, [session, question, answer, busy, roomCode, seed, onFinished]);
 
   const autoAdvanced = useRef<string | null>(null);
   useEffect(() => {
@@ -240,7 +242,7 @@ export default function HistoryInRound({
   return (
     <main className="history-game">
       <button onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}>
-        Grįžti į nustatymus
+        {roomCode && !result ? "Išeiti iš žaidimo" : "Grįžti į nustatymus"}
       </button>
 
       {error && <p className="history-error">Klaida: {error}</p>}
@@ -248,11 +250,11 @@ export default function HistoryInRound({
       {result ? (
         <section className="history-result">
           <h2>
-            Rezultatas: {result.correctAnswers}/{result.totalQuestions}
+            Teisingai: {result.correctAnswers}/{result.totalQuestions}
           </h2>
-          <p>Taiklumas: {result.accuracyPercent}%</p>
+          <p>Teisingai atsakyta: {result.accuracyPercent}%</p>
           <h3>Taškai: {result.totalPoints}</h3>
-          <p>🔥 Geriausia teisingų atsakymų serija: {result.bestStreak}</p>
+          <p>🔥 Daugiausia teisingų atsakymų iš eilės: {result.bestStreak}</p>
           <p>
             {result.saved
               ? "Rezultatas išsaugotas tavo profilyje."
@@ -327,7 +329,7 @@ export default function HistoryInRound({
             <>
               <p>{answer.isCorrect ? "Teisingai!" : "Neteisingai!"}</p>
               {roomCode && !error ? (
-                <p>Laukiama kitų žaidėjų...</p>
+                <p>Palauk, kol kiti atsakys...</p>
               ) : (
                 <button disabled={busy} onClick={() => void next()}>
                   {question.questionNumber === question.totalQuestions
@@ -357,7 +359,7 @@ export default function HistoryInRound({
           disabled={busy}
           onClick={roomCode ? (onAbort ?? onBack) : onBack}
         >
-          Grįžti į nustatymus
+          {roomCode ? "Išeiti iš žaidimo" : "Grįžti į nustatymus"}
         </button>
       ) : (
         <p>Kraunama...</p>

@@ -80,16 +80,21 @@ function App() {
       setIsHost(false);
       void connection.stop();
     };
+    const handleHostChanged = (name: string) => {
+      setIsHost(name === (username ?? joinUsername));
+    };
+    connection.on("HostChanged", handleHostChanged);
     connection.on("RoomClosed", handleRoomClosed);
     connection.on("PlayerJoined", handlePlayerJoined);
     connection.on("PlayerLeft", handlePlayerLeft);
 
     return () => {
+      connection.off("HostChanged", handleHostChanged);
       connection.off("RoomClosed", handleRoomClosed);
       connection.off("PlayerJoined", handlePlayerJoined);
       connection.off("PlayerLeft", handlePlayerLeft);
     };
-  }, []);
+  }, [username, joinUsername]);
 
   async function createRoom() {
     if (!selectedCategory) return;
@@ -113,15 +118,8 @@ function App() {
   }
 
   async function leaveRoom() {
-    if (roomCode) {
-      const name = username ?? joinUsername;
-      try {
-        await connection.invoke("LeaveRoom", roomCode, name);
-      } catch (error) {
-        console.log(error);
-      }
-    }
-
+    // Stopping the connection also releases a pending round-barrier invocation.
+    // The hub's OnDisconnectedAsync removes this player from the room.
     await connection.stop();
     setRoomCode(null);
     setSinglePlayer(false);

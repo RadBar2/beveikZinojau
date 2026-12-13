@@ -1,0 +1,194 @@
+.mp-round-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 17rem);
+  grid-template-areas: "round leaderboard";
+  align-items: start;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.mp-round-content {
+  grid-area: round;
+  min-width: 0;
+}
+.mp-leaderboard {
+  grid-area: leaderboard;
+  min-width: 0;
+  padding: 40px 20px 20px 0;
+}
+.mp-leaderboard-heading {
+  margin: 0 0 14px;
+  font-size: 1.25rem;
+}
+.mp-leaderboard-toggle {
+  display: none;
+}
+.mp-leaderboard-list,
+.mp-final-cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.mp-leaderboard-list {
+  display: grid;
+  gap: 8px;
+}
+.mp-leaderboard-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bloom);
+  border-radius: 10px;
+  background: var(--white);
+  font-size: 0.9rem;
+}
+.mp-leaderboard-place {
+  color: var(--ferra);
+  font-weight: bold;
+}
+.mp-leaderboard-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mp-leaderboard-points {
+  color: var(--ferra);
+  font-variant-numeric: tabular-nums;
+}
+.mp-player-status {
+  display: block;
+  color: var(--ferra);
+  font-size: 0.78rem;
+  font-weight: normal;
+}
+.mp-results-card {
+  max-width: 1050px;
+  min-width: 0;
+}
+.mp-results-card h2 {
+  overflow-wrap: anywhere;
+}
+.mp-winner-summary {
+  padding: 14px;
+  margin: 20px 0;
+  background: var(--background);
+  border: 1px solid var(--bloom);
+  border-radius: 12px;
+  color: var(--ferra);
+  overflow-wrap: anywhere;
+}
+.mp-winner-summary p {
+  margin: 4px 0;
+}
+.mp-winner-summary strong {
+  font-size: 1.35rem;
+}
+.mp-final-table {
+  table-layout: fixed;
+}
+.mp-final-table th,
+.mp-final-table td {
+  padding: 9px 6px;
+  overflow-wrap: anywhere;
+}
+.mp-final-table th:first-child,
+.mp-final-table td:first-child {
+  width: 9%;
+  text-align: center;
+}
+.mp-final-table th:nth-child(2) {
+  width: 28%;
+}
+.mp-final-table td:nth-child(2) {
+  text-align: left;
+}
+.mp-final-cards {
+  display: none;
+}
+.mp-results-buttons {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .mp-round-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "leaderboard" "round";
+  }
+  .mp-leaderboard {
+    padding: 14px 20px 0;
+  }
+  .mp-leaderboard-heading {
+    display: none;
+  }
+  .mp-leaderboard-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 14px;
+    color: var(--ferra);
+    background: var(--white);
+    border: 1px solid var(--bloom);
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .mp-leaderboard-body {
+    display: none;
+    margin-top: 8px;
+  }
+  .mp-leaderboard-body.is-expanded {
+    display: block;
+  }
+  .mp-round-content > main {
+    padding-top: 18px;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .mp-results-card {
+    padding: 24px 14px;
+  }
+  .mp-final-table {
+    display: none;
+  }
+  .mp-final-cards {
+    display: grid;
+    gap: 12px;
+    text-align: left;
+  }
+  .mp-final-player {
+    border: 1px solid var(--bloom);
+    border-radius: 12px;
+    padding: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .mp-final-player-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .mp-final-player-heading strong {
+    color: var(--ferra);
+  }
+  .mp-final-player-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0 0;
+  }
+  .mp-final-player-stats dt {
+    font-size: 0.8rem;
+    color: var(--ferra);
+  }
+  .mp-final-player-stats dd {
+    margin: 4px 0 0;
+    font-weight: bold;
+  }
+}

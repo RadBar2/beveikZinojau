@@ -54,7 +54,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 // Container services
 builder.Services.AddControllers();
-builder.Services.AddScoped<IGameResultService,GameResultService>();
+builder.Services.AddScoped<IGameResultService, GameResultService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddSignalR();
@@ -78,17 +78,17 @@ builder.Services.AddCors(options =>
 builder.Services.AddMemoryCache();
 
 builder.Services.AddScoped<ICountryRepository, DbCountryRepository>();
-builder.Services.AddSingleton<IGeoQuestionGenerator,GeoQuestionGenerator>();
-builder.Services.AddScoped<IGeoSessionService,GeoSessionService>();
-builder.Services.AddScoped<IGeoQuestionService,GeoQuestionService>();
-builder.Services.AddScoped<IGeoAnswerService,GeoAnswerService>();
-builder.Services.AddScoped<IGeoResultService,GeoResultService>();
+builder.Services.AddSingleton<IGeoQuestionGenerator, GeoQuestionGenerator>();
+builder.Services.AddScoped<IGeoSessionService, GeoSessionService>();
+builder.Services.AddScoped<IGeoQuestionService, GeoQuestionService>();
+builder.Services.AddScoped<IGeoAnswerService, GeoAnswerService>();
+builder.Services.AddScoped<IGeoResultService, GeoResultService>();
 
-builder.Services.AddSingleton<IMathQuestionGenerator,MathQuestionGenerator>();
+builder.Services.AddSingleton<IMathQuestionGenerator, MathQuestionGenerator>();
 builder.Services.AddScoped<IMathGameService, MathGameService>();
 
 builder.Services.AddScoped<IHistoryRepository, DbHistoryRepository>();
-builder.Services.AddSingleton<IHistoryQuestionGenerator,HistoryQuestionGenerator>();
+builder.Services.AddSingleton<IHistoryQuestionGenerator, HistoryQuestionGenerator>();
 builder.Services.AddScoped<IHistoryGameService, HistoryGameService>();
 
 // Accentuation services
