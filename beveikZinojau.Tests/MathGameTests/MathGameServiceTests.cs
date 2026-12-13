@@ -12,27 +12,32 @@ using beveikZinojau.lt.Services.Mathematics.MathGameRecords;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Npgsql;
 
 namespace beveikZinojau.Tests.MathGameTests
 {
-    public class MathGameServiceTests : IDisposable
+    public class MathGameServiceTests : IAsyncLifetime
     {
-        private readonly SqliteConnection connection;
-        private readonly AppDbContext db;
-        private readonly MathGameService service;
+        private NpgsqlConnection connection = null!;
 
-        public MathGameServiceTests()
+        private NpgsqlTransaction transaction = null!;
+        private AppDbContext db = null!;
+        private MathGameService service = null!;
+
+        public async Task InitializeAsync()
         {
-            // The in-memory database only lives while this connection is open
-            connection = new SqliteConnection("DataSource=:memory:");
-            connection.Open();
+            connection = new NpgsqlConnection(
+            Environment.GetEnvironmentVariable("MY_DB_CONNECTION"));
+            await connection.OpenAsync();
+
+            transaction = await connection.BeginTransactionAsync();
 
             DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection)
+                .UseNpgsql(connection)
                 .Options;
 
             db = new AppDbContext(options);
-            db.Database.EnsureCreated();
+            await db.Database.UseTransactionAsync(transaction);
 
             service = new MathGameService(
                 new MemoryCache(new MemoryCacheOptions()),
@@ -41,17 +46,18 @@ namespace beveikZinojau.Tests.MathGameTests
                 new StatsTracker(db));
         }
 
-        public void Dispose()
+        public async Task DisposeAsync()
         {
-            db.Dispose();
-            connection.Dispose();
+            await transaction.RollbackAsync();
+            await db.DisposeAsync();
+            await connection.DisposeAsync();
         }
 
         // helpers
 
         private AppUser AddUser(string name)
         {
-            AppUser user = new AppUser { UserName = name };
+            AppUser user = new AppUser { UserName = name+ "-" + Guid.NewGuid() };
             db.Users.Add(user);
             db.SaveChanges();
             return user;
@@ -59,14 +65,7 @@ namespace beveikZinojau.Tests.MathGameTests
 
         private AppUserStats GetStats(string userId, int categoryId)
         {
-            foreach (AppUserStats stats in db.UserStats.ToList())
-            {
-                if (stats.UserId == userId && stats.CategoryId == categoryId)
-                {
-                    return stats;
-                }
-            }
-            throw new InvalidOperationException("Stats row not found.");
+            return db.UserStats.Single(s => s.UserId == userId && s.CategoryId == categoryId);
         }
 
         // Starts a session and returns its id and the id of the first player
@@ -577,6 +576,8 @@ namespace beveikZinojau.Tests.MathGameTests
         [Fact]
         public async Task GetResult_GuestPlayer_IsNotSavedToDatabase()
         {
+            int resultsBefore = db.GameResults.Count();
+            int statsBefore = db.UserStats.Count();
             var (sessionId, playerId) = StartSession(questionCount: 3, userId: null);
             PlayRound(sessionId, playerId, questionCount: 3, answerCorrectly: true);
 
@@ -584,8 +585,8 @@ namespace beveikZinojau.Tests.MathGameTests
 
             Assert.NotNull(result);
             Assert.False(result.Saved);
-            Assert.Equal(0, db.GameResults.Count());
-            Assert.Equal(0, db.UserStats.Count());
+            Assert.Equal(resultsBefore, db.GameResults.Count());
+            Assert.Equal(statsBefore, db.UserStats.Count());
         }
 
         [Fact]
@@ -600,10 +601,10 @@ namespace beveikZinojau.Tests.MathGameTests
             Assert.Equal(MathGameError.None, error);
             Assert.NotNull(result);
             Assert.True(result.Saved);
-            Assert.Equal(1, db.GameResults.Count());
-            Assert.Equal(1, db.Categories.Count());
+            Assert.Equal(1, db.GameResults.Count(r => r.UserId == user.Id));
+            Assert.Equal(1, db.Categories.Count(c => c.CategoryName == MathQuestionRules.CategoryName));
 
-            AppCategory category = db.Categories.First();
+            AppCategory category = db.Categories.First(c => c.CategoryName == MathQuestionRules.CategoryName);
             Assert.Equal(MathQuestionRules.CategoryName, category.CategoryName);
 
             AppUserStats stats = GetStats(user.Id, category.Id);
@@ -624,8 +625,8 @@ namespace beveikZinojau.Tests.MathGameTests
             await service.GetResultAsync(sessionId, playerId);
             await service.GetResultAsync(sessionId, playerId);
 
-            Assert.Equal(1, db.GameResults.Count());
-            Assert.Equal(1, db.UserStats.First().GamesPlayed);
+            Assert.Equal(1, db.GameResults.Count(r => r.UserId == user.Id));
+            Assert.Equal(1, db.UserStats.First(s => s.UserId == user.Id).GamesPlayed);
         }
 
         [Theory]
@@ -640,7 +641,7 @@ namespace beveikZinojau.Tests.MathGameTests
 
             await service.GetResultAsync(sessionId, playerId);
 
-            AppGameResults saved = db.GameResults.First();
+            AppGameResults saved = db.GameResults.First(r => r.UserId == user.Id);
             Assert.Equal(expected, saved.Difficulty);
         }
     }
