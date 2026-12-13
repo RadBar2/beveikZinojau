@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 
+namespace beveikZinojau.lt.GameRoom;
+
 public class GameHub : Hub
 {
     private readonly GameRoomManager _roomManager;

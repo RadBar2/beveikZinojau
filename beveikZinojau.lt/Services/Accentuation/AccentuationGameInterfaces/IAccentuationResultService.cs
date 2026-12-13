@@ -1,10 +1,9 @@
-﻿using beveikZinojau.lt.Services.Accentuation.AccentuationGameEnum;
+using beveikZinojau.lt.Services.Accentuation.AccentuationGameEnum;
 using beveikZinojau.lt.Services.Accentuation.AccentuationGameRecords;
 
-namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces
+namespace beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
+
+public interface IAccentuationResultService
 {
-    public interface IAccentuationResultService
-    {
-        Task<(AccentuationGameResult? Result, AccentuationGameError Error)> GetResultAsync(Guid sessionId, Guid playerId);
-    }
+    Task<(AccentuationGameResult? Result, AccentuationGameError Error)> GetResultAsync(Guid sessionId, Guid playerId);
 }
