@@ -1,7 +1,7 @@
 using beveikZinojau.lt.Models;
-using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using beveikZinojau.lt.Services.Geography.GeoGameModels;
+using beveikZinojau.lt.Services.Geography.GeoGameRecords;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace beveikZinojau.lt.Services.Geography;
@@ -48,7 +48,8 @@ public class GeoSessionService : IGeoSessionService
             questionCount: request.QuestionCount,
             categories: selectedTypes,
             userId: userId,
-            isMultiplayer: request.IsMultiplayer
+            isMultiplayer: request.IsMultiplayer,
+            seed: request.Seed
         );
 
         _cache.Set(

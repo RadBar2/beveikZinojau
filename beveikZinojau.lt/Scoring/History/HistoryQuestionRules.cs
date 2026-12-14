@@ -15,10 +15,10 @@ namespace beveikZinojau.lt.Scoring.History
         {
             return difficulty switch
             {
-                DifficultyLevel.Easy => new(DifficultyLevel.Easy, EventCount: 4, TimeLimitSeconds: 30),
-                DifficultyLevel.Medium => new(DifficultyLevel.Medium, EventCount: 6, TimeLimitSeconds: 45),
-                DifficultyLevel.Hard => new(DifficultyLevel.Hard, EventCount: 8, TimeLimitSeconds: 60),
-                _ => new(DifficultyLevel.Medium, EventCount: 5, TimeLimitSeconds: 40)
+                DifficultyLevel.Easy => new HistoryTimelineRule(DifficultyLevel.Easy, EventCount: 4, TimeLimitSeconds: 30),
+                DifficultyLevel.Medium => new HistoryTimelineRule(DifficultyLevel.Medium, EventCount: 6, TimeLimitSeconds: 45),
+                DifficultyLevel.Hard => new HistoryTimelineRule(DifficultyLevel.Hard, EventCount: 8, TimeLimitSeconds: 60),
+                _ => new HistoryTimelineRule(DifficultyLevel.Medium, EventCount: 6, TimeLimitSeconds: 45)
             };
         }
     }

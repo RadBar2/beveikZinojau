@@ -1,10 +1,9 @@
-﻿using beveikZinojau.lt.Services.Mathematics.MathGameRecords;
+using beveikZinojau.lt.Services.Mathematics.MathGameRecords;
 
-namespace beveikZinojau.lt.Services.Mathematics.MathGameInterfaces
+namespace beveikZinojau.lt.Services.Mathematics.MathGameInterfaces;
+
+public interface IMathQuestionGenerator
 {
-    public interface IMathQuestionGenerator
-    {
-        GeneratedMathQuestion Generate(IReadOnlyList<string> questionTypes);
-        bool IsSupported(string questionType);
-    }
+    GeneratedMathQuestion Generate(IReadOnlyList<string> questionTypes, Random? random = null);
+    bool IsSupported(string questionType);
 }

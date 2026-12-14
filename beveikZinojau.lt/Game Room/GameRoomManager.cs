@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+namespace beveikZinojau.lt.GameRoom;
+
 public class GameRoomManager
 {
     private readonly ConcurrentDictionary<string, GameRoom> _rooms = new();
@@ -46,6 +48,13 @@ public class GameRoomManager
             return false;
 
         return room.RemovePlayer(username);
+    }
+
+    public IReadOnlyList<GameRoom> GetRooms() => _rooms.Values.ToList();
+
+    public void CloseRoom(string code)
+    {
+        _rooms.TryRemove(code, out _);
     }
 
     private static string GenerateRoomCode()

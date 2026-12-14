@@ -1,9 +1,9 @@
 using beveikZinojau.lt.Models.Enums;
 using beveikZinojau.lt.Scoring;
 using beveikZinojau.lt.Services.History;
-using beveikZinojau.lt.Services.History.HistoryGameRecords;
 using beveikZinojau.lt.Services.History.HistoryGameInterfaces;
 using beveikZinojau.lt.Services.History.HistoryGameModels;
+using beveikZinojau.lt.Services.History.HistoryGameRecords;
 using Microsoft.Extensions.Caching.Memory;
 using Xunit;
 
@@ -55,6 +55,47 @@ public sealed class HistoryUnitTests
 
         Assert.Null(question);
         Assert.True(missing);
+    }
+
+    [Fact]
+    public async Task GetQuestion_WithLithuaniaScopeReturnsLithuanianEvents()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var events = Enumerable.Range(1, 4)
+            .SelectMany(year =>
+            new[]
+            {
+                new HistoryEvent
+                {
+                    Id = $"world-{year}",
+                    Scope = "Pasaulis",
+                    Period = "Senovė",
+                    Title = $"World event {year}",
+                    Year = year
+                },
+                new HistoryEvent
+                {
+                    Id = $"lithuania-{year}",
+                    Scope = "Lietuva",
+                    Period = "Senovė",
+                    Title = $"Lithuanian event {year}",
+                    Year = year
+                }
+            })
+            .ToList();
+        var service = CreateService(cache, events);
+
+        var (session, error) = service.CreateSession(
+            new HistorySessionCreateRequest(1, "Lietuva", "Senovė", DifficultyLevel.Easy));
+
+        Assert.Null(error);
+        Assert.NotNull(session);
+
+        var (question, missing) = await service.GetQuestionAsync(session.SessionId);
+
+        Assert.False(missing);
+        Assert.NotNull(question);
+        Assert.All(question.Cards, card => Assert.StartsWith("Lithuanian event", card.Title));
     }
 
     [Fact]
@@ -119,7 +160,9 @@ public sealed class HistoryUnitTests
                 .Select(e => e.Id));
     }
 
-    private static HistoryGameService CreateService(IMemoryCache cache)
+    private static HistoryGameService CreateService(
+        IMemoryCache cache,
+        IReadOnlyList<HistoryEvent>? events = null)
     {
         var generator = new HistoryQuestionGenerator();
         var scoring = new ScoringCalculator(new ScoringConfig
@@ -136,7 +179,7 @@ public sealed class HistoryUnitTests
             generator,
             scoring,
             null!,
-            new StubHistoryRepository(StubHistoryEvents));
+            new StubHistoryRepository(events ?? StubHistoryEvents));
     }
 
     private static readonly IReadOnlyList<HistoryEvent> StubHistoryEvents =

@@ -1,8 +1,8 @@
 using beveikZinojau.lt.Models.Enums;
 using beveikZinojau.lt.Scoring.History;
-using beveikZinojau.lt.Services.History.HistoryGameRecords;
 using beveikZinojau.lt.Services.History.HistoryGameInterfaces;
 using beveikZinojau.lt.Services.History.HistoryGameModels;
+using beveikZinojau.lt.Services.History.HistoryGameRecords;
 
 namespace beveikZinojau.lt.Services.History;
 
@@ -13,22 +13,25 @@ public sealed class HistoryQuestionGenerator : IHistoryQuestionGenerator
         string scope,
         string period,
         DifficultyLevel difficulty,
-        IReadOnlyList<HistoryEvent> allEvents)
+        IReadOnlyList<HistoryEvent> allEvents,
+        Random? random = null)
     {
+        random ??= Random.Shared;
+
         var rule = HistoryQuestionRules.For(difficulty);
 
-        // 1. Filter by scope ("Pasaulis" or "All") and period.
+        // 1. Filter by scope ("Pasaulis", "Lietuva", or "All") and period.
         var filtered = allEvents.Where(e =>
             (scope.Equals("All", StringComparison.OrdinalIgnoreCase) ||
              e.Scope.Equals(scope, StringComparison.OrdinalIgnoreCase)) &&
             (period.Equals("All", StringComparison.OrdinalIgnoreCase) ||
              e.Period.Equals(period, StringComparison.OrdinalIgnoreCase)));
 
-        // 2. Shuffle randomly, then prioritize "World" over "Lithuania" on identical dates
-        //    so if World & Lithuania overlap on a date, the 2nd (Lithuania) date is excluded.
+        // 2. Shuffle randomly, then prioritize "Pasaulis" over "Lietuva" on identical dates
+        //    so if Pasaulis & Lietuva overlap on a date, the 2nd (Lietuva) date is excluded.
         var prioritized = filtered
             .OrderBy(_ => Random.Shared.Next())
-            .OrderBy(e => e.Scope.Equals("World", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .OrderBy(e => e.Scope.Equals("Pasaulis", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ToList();
 
         // 3. Deduplicate by date key (ExactDate for Modernybė, Year for older periods)
@@ -60,7 +63,7 @@ public sealed class HistoryQuestionGenerator : IHistoryQuestionGenerator
         var shuffled = chronological.ToArray();
         do
         {
-            Random.Shared.Shuffle(shuffled);
+            random.Shuffle(shuffled);
         } while (shuffled.Select(e => e.Id).SequenceEqual(chronological.Select(e => e.Id)));
 
         var cards = shuffled
