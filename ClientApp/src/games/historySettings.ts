@@ -1,6 +1,7 @@
 export const historyScopes = [
   { value: "All", label: "Visos sritys" },
   { value: "Pasaulis", label: "Pasaulis" },
+  { value: "Lietuva", label: "Lietuva" },
 ];
 
 export const historyPeriods = [

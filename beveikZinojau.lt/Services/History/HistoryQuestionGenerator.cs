@@ -20,19 +20,18 @@ public sealed class HistoryQuestionGenerator : IHistoryQuestionGenerator
 
         var rule = HistoryQuestionRules.For(difficulty);
 
-        // 1. Filter by scope ("Pasaulis" or "All") and period.
+        // 1. Filter by scope ("Pasaulis", "Lietuva", or "All") and period.
         var filtered = allEvents.Where(e =>
             (scope.Equals("All", StringComparison.OrdinalIgnoreCase) ||
              e.Scope.Equals(scope, StringComparison.OrdinalIgnoreCase)) &&
             (period.Equals("All", StringComparison.OrdinalIgnoreCase) ||
              e.Period.Equals(period, StringComparison.OrdinalIgnoreCase)));
 
-        // 2. Shuffle randomly, then prioritize "World" over "Lithuania" on identical dates
-        //    so if World & Lithuania overlap on a date, the 2nd (Lithuania) date is excluded.
+        // 2. Shuffle randomly, then prioritize "Pasaulis" over "Lietuva" on identical dates
+        //    so if Pasaulis & Lietuva overlap on a date, the 2nd (Lietuva) date is excluded.
         var prioritized = filtered
-            .OrderBy(e => e.Id, StringComparer.Ordinal)
-            .OrderBy(_ => random.Next())
-            .OrderBy(e => e.Scope.Equals("World", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .OrderBy(_ => Random.Shared.Next())
+            .OrderBy(e => e.Scope.Equals("Pasaulis", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ToList();
 
         // 3. Deduplicate by date key (ExactDate for Modernybė, Year for older periods)
