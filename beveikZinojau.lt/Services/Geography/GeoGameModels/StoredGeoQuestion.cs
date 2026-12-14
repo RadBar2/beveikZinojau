@@ -1,20 +1,19 @@
+using beveikZinojau.lt.Models;
 using System.Globalization;
 
 namespace beveikZinojau.lt.Services.Geography.GeoGameModels;
 
-public class StoredGeoQuestion
+public class StoredGeoQuestion : MultiplayerTimedQuestion
 {
     private readonly object _sync = new();
     private readonly HashSet<Guid> _answeredPlayers = new();
 
-    public Guid SessionId { get; init; }
 
     public string QuestionType { get; init; } = string.Empty;
     public string[] Options { get; init; } = Array.Empty<string>();
     public int CorrectOptionIndex { get; init; }
 
 
-    public DateTime ServedAt { get; init; } = DateTime.UtcNow;
     public bool TryAnswer(
         Guid playerId,
         int? selectedOptionIndex,
@@ -31,7 +30,7 @@ public class StoredGeoQuestion
                 return false;
             }
 
-            double elapsed = Math.Max(0, (DateTime.UtcNow - ServedAt).TotalSeconds);
+            double elapsed = Math.Max(0, (DateTime.UtcNow - EffectiveServedAt).TotalSeconds);
 
             answerSeconds = Math.Min(elapsed, timeLimitSeconds);
 

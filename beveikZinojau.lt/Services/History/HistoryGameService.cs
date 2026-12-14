@@ -58,7 +58,8 @@ public class HistoryGameService : IHistoryGameService
             period: period,
             difficulty: request.Difficulty,
             userId: userId,
-            isMultiplayer: request.IsMultiplayer
+            isMultiplayer: request.IsMultiplayer,
+            seed: request.Seed
         );
 
         Guid sessionId = _sessions.Add(session);
@@ -96,13 +97,16 @@ public class HistoryGameService : IHistoryGameService
             );
         }
 
+        Random random = session.CreateQuestionRandom();
+
         for (int attempt = 0; attempt < 200; attempt++)
         {
             var generated = _generator.GenerateTimeline(
                 session.Scope,
                 session.Period,
                 session.Difficulty,
-                events
+                events,
+                random
             );
 
             if (generated is null)
@@ -122,6 +126,7 @@ public class HistoryGameService : IHistoryGameService
             StoredHistoryQuestion stored = new()
             {
                 SessionId = sessionId,
+                RoundNumber = number,
                 Difficulty = session.Difficulty,
                 CorrectEvents = generated.CorrectChronologicalEvents
             };
@@ -158,14 +163,17 @@ public class HistoryGameService : IHistoryGameService
         if (question.SessionId != sessionId)
             return (null, HistoryGameError.WrongSession);
 
-        if (request.OrderedEventIds is null || request.OrderedEventIds.Count == 0)
+        if (session.IsMultiplayer == true && !question.HasSharedStart)
+            return (null, HistoryGameError.RoundNotFinished);
+
+        if (!request.Skip && (request.OrderedEventIds is null || request.OrderedEventIds.Count == 0))
             return (null, HistoryGameError.InvalidSubmission);
 
         HistoryTimelineRule rule = HistoryQuestionRules.For(question.Difficulty);
 
         if (!question.TryAnswer(
             request.PlayerId,
-            request.OrderedEventIds,
+            request.Skip ? null : request.OrderedEventIds,
             rule.TimeLimitSeconds,
             out bool isCorrect,
             out double answerSeconds))

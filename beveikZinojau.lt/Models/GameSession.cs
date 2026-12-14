@@ -13,16 +13,26 @@ public class GameSession<TKey> where TKey : notnull, IEquatable<TKey>
     private readonly Dictionary<Guid, PlayerProgress> _players = new();
 
 
+    private readonly Random _questionRandom;
     private int _generatedQuestions = 0;
     public int QuestionCount { get; }
     public string? UserId { get; }
     public bool? IsMultiplayer { get; }
 
-    public GameSession(int questionCount, string? userId, bool? isMultiplayer = null)
+    public GameSession(int questionCount, string? userId, bool? isMultiplayer = null, int? seed = null)
     {
         QuestionCount = questionCount;
         UserId = userId;
         IsMultiplayer = isMultiplayer;
+        _questionRandom = new Random(seed ?? Random.Shared.Next());
+    }
+
+    public Random CreateQuestionRandom()
+    {
+        lock (_sync)
+        {
+            return new Random(_questionRandom.Next());
+        }
     }
 
     public bool TryRecordQuestion(
@@ -135,8 +145,8 @@ public class GameSession<TKey, TCategory> : GameSession<TKey>
     where TKey : notnull, IEquatable<TKey>
 {
     public IReadOnlyList<TCategory> Categories { get; }
-    public GameSession(int questionCount, IEnumerable<TCategory> categories, string? userId, bool? isMultiplayer = null)
-        : base(questionCount, userId, isMultiplayer)
+    public GameSession(int questionCount, IEnumerable<TCategory> categories, string? userId, bool? isMultiplayer = null, int? seed = null)
+        : base(questionCount, userId, isMultiplayer, seed)
     {
         ArgumentNullException.ThrowIfNull(categories);
         Categories = Array.AsReadOnly(categories.ToArray());

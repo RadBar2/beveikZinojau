@@ -16,10 +16,39 @@ type UserPageProps = {
   onLogout: () => void;
 };
 
-type GameMode = "all" | "single" | "multi" | "unknown";
+type GameMode = "all" | "single" | "multi";
 
 function UserPage({ username, onBack, onLogout }: UserPageProps) {
   const [mode, setMode] = useState<GameMode>("all");
+  const [outcomes, setOutcomes] = useState<{
+    username: string;
+    wins: number;
+    losses: number;
+  } | null>(null);
+  const [outcomeError, setOutcomeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode !== "multi") return;
+    let active = true;
+    fetch(`/api/stats/${encodeURIComponent(username)}/multiplayer-outcomes`)
+      .then((response) => {
+        if (!response.ok)
+          throw new Error("Nepavyko gauti pergalių statistikos.");
+        return response.json() as Promise<{ wins: number; losses: number }>;
+      })
+      .then((data) => {
+        if (active) {
+          setOutcomes({ username, ...data });
+          setOutcomeError(null);
+        }
+      })
+      .catch(() => {
+        if (active) setOutcomeError("Nepavyko gauti pergalių statistikos.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [username, mode]);
 
   const [response, setResponse] = useState<{
     username: string;
@@ -107,15 +136,28 @@ function UserPage({ username, onBack, onLogout }: UserPageProps) {
           <option value="all">Visi žaidimai</option>
           <option value="single">Singleplayer</option>
           <option value="multi">Multiplayer</option>
-          <option value="unknown">Ankstesni žaidimai</option>
         </select>
       </label>
 
+      {mode === "multi" && (
+        <div className="user-page-summary">
+          {outcomeError ? (
+            <p>{outcomeError}</p>
+          ) : outcomes?.username === username ? (
+            <p>
+              🏆 Laimėta: {outcomes.wins} · Pralaimėta: {outcomes.losses}
+            </p>
+          ) : (
+            <p>Krauname pergalių statistiką...</p>
+          )}
+        </div>
+      )}
+
       {!loading && !error && stats.length > 0 && (
         <div className="user-page-summary">
-          <p>Tikslumas: {accuracy}%</p>
+          <p>Teisingai atsakyta: {accuracy}%</p>
           <p>Vidutinis atsakymo laikas: {averageAnswerTime.toFixed(1)} s</p>
-          <p>Geriausia serija: {bestStreak ?? "—"}</p>
+          <p>🔥 Daugiausia teisingų atsakymų iš eilės: {bestStreak ?? "—"}</p>
         </div>
       )}
 
@@ -133,8 +175,8 @@ function UserPage({ username, onBack, onLogout }: UserPageProps) {
               <th>Taškai</th>
               <th>Žaidimai</th>
               <th>Teisingi atsakymai</th>
-              <th>Tikslumas</th>
-              <th>Geriausia serija</th>
+              <th>Teisingai (%)</th>
+              <th>🔥 Daugiausia teisingų iš eilės</th>
             </tr>
           </thead>
 

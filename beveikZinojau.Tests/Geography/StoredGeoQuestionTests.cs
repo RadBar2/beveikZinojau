@@ -2,6 +2,7 @@ using beveikZinojau.lt.Services.Geography.GeoGameModels;
 
 namespace beveikZinojau.Tests.Geography;
 
+[Trait("Category", "Unit")]
 public class StoredGeoQuestionTests
 {
     [Fact]

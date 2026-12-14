@@ -1,4 +1,3 @@
-
 using System.Security.Cryptography.X509Certificates;
 using beveikZinojau.lt.Data.DBClasses;
 using beveikZinojau.lt.Models;
@@ -17,6 +16,7 @@ public class AppDbContext : IdentityDbContext<AppUser>
     public DbSet<AppQuestionText> QuestionTexts { get; set; } = default!;
     public DbSet<AppCategory> Categories { get; set; } = default!;
     public DbSet<AppGameResults> GameResults { get; set; } = default!;
+    public DbSet<AppMultiplayerOutcome> MultiplayerOutcomes { get; set; } = default!;
     public DbSet<AppUserStats> UserStats { get; set; } = default!;
     public DbSet<Country> Countries { get; set; } = default!;
     public DbSet<HistoryEvent> HistoryEvents { get; set; } = default!;
