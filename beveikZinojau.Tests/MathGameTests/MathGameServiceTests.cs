@@ -27,7 +27,7 @@ public class MathGameServiceTests : IAsyncLifetime
         public async Task InitializeAsync()
         {
             connection = new NpgsqlConnection(
-            Environment.GetEnvironmentVariable("MY_DB_CONNECTION"));
+            Environment.GetEnvironmentVariable("TEST_DB_CONNECTION"));
             await connection.OpenAsync();
 
             transaction = await connection.BeginTransactionAsync();
