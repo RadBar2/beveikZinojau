@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.ServiceDiscovery;
-using OpenTelemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -57,7 +58,8 @@ public static class Extensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    .AddMeter("BeveikZinojau", "Npgsql");
             })
             .WithTracing(tracing =>
             {
@@ -83,10 +85,30 @@ public static class Extensions
     {
         var useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
 
-        if (useOtlpExporter)
+        var otel = builder.Services.AddOpenTelemetry ();
+
+        otel.ConfigureResource(resource => resource.AddService(builder.Configuration["OTEL_SERVICE_NAME"] ?? builder.Environment.ApplicationName));
+        // aspire dashboard
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            otel.WithLogging(logs => logs.AddOtlpExporter("aspire", _ => { }))
+                .WithMetrics(metrics => metrics.AddOtlpExporter("aspire", _ => { }))
+                .WithTracing(tracing => tracing.AddOtlpExporter("aspire", _ => { }));
         }
+
+        // Collector for prometheus, loki and grafana.
+        var collector = builder.Configuration["Monitoring:CollectorEndpoint"];
+        if (!string.IsNullOrWhiteSpace(collector))
+        {
+            void ToCollector(OtlpExporterOptions options)
+            {
+                options.Endpoint = new Uri(collector);
+                options.Protocol = OtlpExportProtocol.Grpc;
+            }
+
+            otel.WithLogging(logs => logs.AddOtlpExporter("collector", ToCollector))
+                .WithMetrics(metrics => metrics.AddOtlpExporter("collector", ToCollector));
+         }
 
         // Uncomment the following lines to enable the Azure Monitor exporter (requires the Azure.Monitor.OpenTelemetry.AspNetCore package)
         //if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))

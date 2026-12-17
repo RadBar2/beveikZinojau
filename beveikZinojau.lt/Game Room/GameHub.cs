@@ -12,6 +12,7 @@ using beveikZinojau.lt.Services.History.HistoryGameModels;
 using beveikZinojau.lt.Services.Accentuation;
 using beveikZinojau.lt.Services.Accentuation.AccentuationGameModels;
 using Microsoft.AspNetCore.SignalR;
+using beveikZinojau.lt.Monitoring;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace beveikZinojau.lt.GameRoom;
@@ -22,14 +23,16 @@ public class GameHub : Hub
     private readonly ILogger<GameHub> _logger;
     private readonly IMemoryCache? _cache;
     private readonly IServiceScopeFactory? _scopeFactory;
+    private readonly GameMetrics? _metrics;
 
     public GameHub(GameRoomManager roomManager, ILogger<GameHub> logger, IMemoryCache? cache = null,
-        IServiceScopeFactory? scopeFactory = null)
+        IServiceScopeFactory? scopeFactory = null, GameMetrics? metrics = null)
     {
         _roomManager = roomManager;
         _logger = logger;
         _cache = cache;
         _scopeFactory = scopeFactory;
+        _metrics = metrics;
     }
 
     public async Task<string> CreateRoom(string username, string category)
@@ -42,6 +45,7 @@ public class GameHub : Hub
             throw new HubException("Could not create room.");
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.Group(room.Code).SendAsync("PlayerJoined", username);
+        _metrics?.RoomCreated(category);
         _logger.LogInformation("Room created: {RoomCode}", room.Code);
         return room.Code;
     }
@@ -66,6 +70,7 @@ public class GameHub : Hub
         var match = room?.StartMatch(Context.ConnectionId, seed, questionCount);
         if (match is null)
             throw new HubException("Only the host can start a new match with 1–100 questions.");
+        _metrics?.MatchStarted(room!.Category);
         await Clients.Group(roomCode).SendAsync("GameStarted", questionCount, questionTypes, levels, seed);
         await PublishScoreboard(roomCode, match);
     }
