@@ -12,61 +12,62 @@ using beveikZinojau.lt.Services.Mathematics.MathGameRecords;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Npgsql;
 
 namespace beveikZinojau.Tests.MathGameTests;
 
-public class MathGameServiceTests : IDisposable
-{
-    private readonly SqliteConnection _connection;
-    private readonly AppDbContext _db;
-    private readonly MathGameService _service;
-
-    public MathGameServiceTests()
+public class MathGameServiceTests : IAsyncLifetime
     {
-        // The in-memory database only lives while this connection is open
-        _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();
+        private NpgsqlConnection connection = null!;
 
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(_connection)
-            .Options;
+        private NpgsqlTransaction transaction = null!;
+        private AppDbContext db = null!;
+        private MathGameService service = null!;
 
-        _db = new AppDbContext(options);
-        _db.Database.EnsureCreated();
+        public async Task InitializeAsync()
+        {
+            connection = new NpgsqlConnection(
+            Environment.GetEnvironmentVariable("TEST_DB_CONNECTION"));
+            await connection.OpenAsync();
 
-        _service = new MathGameService(
-            new MemoryCache(new MemoryCacheOptions()),
-            new MathQuestionGenerator(),
-            new ScoringCalculator(new ScoringConfig()),
-            new StatsTracker(_db));
-    }
+            transaction = await connection.BeginTransactionAsync();
 
-    public void Dispose()
-    {
-        _db.Dispose();
-        _connection.Dispose();
-    }
+            DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseNpgsql(connection)
+                .Options;
+
+            db = new AppDbContext(options);
+            await db.Database.UseTransactionAsync(transaction);
+
+            service = new MathGameService(
+                new MemoryCache(new MemoryCacheOptions()),
+                new MathQuestionGenerator(),
+                new ScoringCalculator(new ScoringConfig()),
+                new StatsTracker(db));
+        }
+
+        public async Task DisposeAsync()
+        {
+            await transaction.RollbackAsync();
+            await db.DisposeAsync();
+            await connection.DisposeAsync();
+        }
 
     // helpers
 
-    private AppUser AddUser(string name)
-    {
-        AppUser user = new AppUser { UserName = name };
-        _db.Users.Add(user);
-        _db.SaveChanges();
-        return user;
-    }
+        private AppUser AddUser(string name)
+        {
+            AppUser user = new AppUser { UserName = name+ "-" + Guid.NewGuid() };
+            db.Users.Add(user);
+            db.SaveChanges();
+            return user;
+        }
 
     private AppUserStats GetStats(string userId, int categoryId)
     {
-        foreach (AppUserStats stats in _db.UserStats.ToList())
-        {
-            if (stats.UserId == userId && stats.CategoryId == categoryId)
-            {
-                return stats;
-            }
-        }
-        throw new InvalidOperationException("Stats row not found.");
+       
+            return db.UserStats.Single(s => s.UserId == userId && s.CategoryId == categoryId);
+        
     }
 
     // Starts a session and returns its id and the id of the first player
@@ -79,7 +80,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string> { questionType }
         };
 
-        var (session, _) = _service.CreateSession(request, userId);
+        var (session, _) = service.CreateSession(request, userId);
 
         Assert.NotNull(session);
         return (session.SessionId, session.PlayerId);
@@ -87,7 +88,7 @@ public class MathGameServiceTests : IDisposable
 
     private MathQuestionIssued NextQuestion(Guid sessionId)
     {
-        var (question, _) = _service.GetQuestion(sessionId);
+        var (question, _) = service.GetQuestion(sessionId);
 
         Assert.NotNull(question);
         return question;
@@ -116,7 +117,7 @@ public class MathGameServiceTests : IDisposable
             int solved = Solve(question.Text);
             int typed = answerCorrectly ? solved : solved + 1;
 
-            _service.CheckAnswer(
+            service.CheckAnswer(
                 sessionId,
                 MakeAnswer(question, playerId, typed.ToString(CultureInfo.InvariantCulture)));
         }
@@ -151,7 +152,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string> { "add" }
         };
 
-        var (session, error) = _service.CreateSession(request);
+        var (session, error) = service.CreateSession(request);
 
         Assert.Null(session);
         Assert.Equal("Question count must be positive.", error);
@@ -166,7 +167,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string>()
         };
 
-        var (session, error) = _service.CreateSession(request);
+        var (session, error) = service.CreateSession(request);
 
         Assert.Null(session);
         Assert.Equal("Select at least one operation.", error);
@@ -181,7 +182,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string> { "", "   " }
         };
 
-        var (session, error) = _service.CreateSession(request);
+        var (session, error) = service.CreateSession(request);
 
         Assert.Null(session);
         Assert.Equal("Select at least one operation.", error);
@@ -196,7 +197,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string> { "add", "pow" }
         };
 
-        var (session, error) = _service.CreateSession(request);
+        var (session, error) = service.CreateSession(request);
 
         Assert.Null(session);
         Assert.Equal("Unknown operation selected.", error);
@@ -211,7 +212,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string> { "add" }
         };
 
-        var (session, error) = _service.CreateSession(request);
+        var (session, error) = service.CreateSession(request);
 
         Assert.Null(error);
         Assert.NotNull(session);
@@ -229,7 +230,7 @@ public class MathGameServiceTests : IDisposable
             QuestionTypes = new List<string> { " ADD ", "add", "Mul" }
         };
 
-        var (session, _) = _service.CreateSession(request);
+        var (session, _) = service.CreateSession(request);
 
         Assert.NotNull(session);
         Assert.Equal(2, session.QuestionTypes.Count);
@@ -242,7 +243,7 @@ public class MathGameServiceTests : IDisposable
     [Fact]
     public void GetQuestion_UnknownSession_ReportsSessionMissing()
     {
-        var (question, sessionMissing) = _service.GetQuestion(Guid.NewGuid());
+        var (question, sessionMissing) = service.GetQuestion(Guid.NewGuid());
 
         Assert.Null(question);
         Assert.True(sessionMissing);
@@ -253,7 +254,7 @@ public class MathGameServiceTests : IDisposable
     {
         var (sessionId, _) = StartSession(questionCount: 3);
 
-        var (question, sessionMissing) = _service.GetQuestion(sessionId);
+        var (question, sessionMissing) = service.GetQuestion(sessionId);
 
         Assert.False(sessionMissing);
         Assert.NotNull(question);
@@ -294,7 +295,7 @@ public class MathGameServiceTests : IDisposable
         NextQuestion(sessionId);
         NextQuestion(sessionId);
 
-        var (extra, sessionMissing) = _service.GetQuestion(sessionId);
+        var (extra, sessionMissing) = service.GetQuestion(sessionId);
 
         Assert.Null(extra);
         Assert.False(sessionMissing);
@@ -328,7 +329,7 @@ public class MathGameServiceTests : IDisposable
             Answer = "1"
         };
 
-        var (answer, error) = _service.CheckAnswer(Guid.NewGuid(), request);
+        var (answer, error) = service.CheckAnswer(Guid.NewGuid(), request);
 
         Assert.Null(answer);
         Assert.Equal(MathGameError.SessionNotFound, error);
@@ -340,7 +341,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, _) = StartSession(questionCount: 3);
         MathQuestionIssued question = NextQuestion(sessionId);
 
-        var (answer, error) = _service.CheckAnswer(
+        var (answer, error) = service.CheckAnswer(
             sessionId, MakeAnswer(question, Guid.NewGuid(), "1"));
 
         Assert.Null(answer);
@@ -358,7 +359,7 @@ public class MathGameServiceTests : IDisposable
             Answer = "1"
         };
 
-        var (answer, error) = _service.CheckAnswer(sessionId, request);
+        var (answer, error) = service.CheckAnswer(sessionId, request);
 
         Assert.Null(answer);
         Assert.Equal(MathGameError.QuestionNotFound, error);
@@ -371,7 +372,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionB, playerB) = StartSession(questionCount: 3);
         MathQuestionIssued questionFromA = NextQuestion(sessionA);
 
-        var (answer, error) = _service.CheckAnswer(
+        var (answer, error) = service.CheckAnswer(
             sessionB, MakeAnswer(questionFromA, playerB, "1"));
 
         Assert.Null(answer);
@@ -387,7 +388,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3);
         MathQuestionIssued question = NextQuestion(sessionId);
 
-        var (answer, error) = _service.CheckAnswer(
+        var (answer, error) = service.CheckAnswer(
             sessionId, MakeAnswer(question, playerId, typed));
 
         Assert.Null(answer);
@@ -403,7 +404,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3);
         MathQuestionIssued question = NextQuestion(sessionId);
 
-        var (answer, error) = _service.CheckAnswer(
+        var (answer, error) = service.CheckAnswer(
             sessionId, MakeAnswer(question, playerId, typed));
 
         Assert.Null(answer);
@@ -417,8 +418,8 @@ public class MathGameServiceTests : IDisposable
         MathQuestionIssued question = NextQuestion(sessionId);
         MathAnswerRequest request = MakeAnswer(question, playerId, CorrectAnswerText(question));
 
-        _service.CheckAnswer(sessionId, request);
-        var (answer, error) = _service.CheckAnswer(sessionId, request);
+        service.CheckAnswer(sessionId, request);
+        var (answer, error) = service.CheckAnswer(sessionId, request);
 
         Assert.Null(answer);
         Assert.Equal(MathGameError.AlreadyAnswered, error);
@@ -430,7 +431,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3);
         MathQuestionIssued question = NextQuestion(sessionId);
 
-        var (answer, error) = _service.CheckAnswer(
+        var (answer, error) = service.CheckAnswer(
             sessionId, MakeAnswer(question, playerId, CorrectAnswerText(question)));
 
         Assert.Equal(MathGameError.None, error);
@@ -448,7 +449,7 @@ public class MathGameServiceTests : IDisposable
         MathQuestionIssued question = NextQuestion(sessionId);
         int solved = Solve(question.Text);
 
-        var (answer, error) = _service.CheckAnswer(
+        var (answer, error) = service.CheckAnswer(
             sessionId, MakeAnswer(question, playerId, (solved + 1).ToString(CultureInfo.InvariantCulture)));
 
         Assert.Equal(MathGameError.None, error);
@@ -465,11 +466,11 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3);
 
         MathQuestionIssued firstQuestion = NextQuestion(sessionId);
-        var (first, _) = _service.CheckAnswer(
+        var (first, _) = service.CheckAnswer(
             sessionId, MakeAnswer(firstQuestion, playerId, CorrectAnswerText(firstQuestion)));
 
         MathQuestionIssued secondQuestion = NextQuestion(sessionId);
-        var (second, _) = _service.CheckAnswer(
+        var (second, _) = service.CheckAnswer(
             sessionId, MakeAnswer(secondQuestion, playerId, CorrectAnswerText(secondQuestion)));
 
         Assert.NotNull(first);
@@ -496,7 +497,7 @@ public class MathGameServiceTests : IDisposable
                 typed = "−" + Math.Abs(solved).ToString(CultureInfo.InvariantCulture);
             }
 
-            var (answer, error) = _service.CheckAnswer(
+            var (answer, error) = service.CheckAnswer(
                 sessionId, MakeAnswer(question, playerId, typed));
 
             Assert.Equal(MathGameError.None, error);
@@ -512,7 +513,7 @@ public class MathGameServiceTests : IDisposable
     [Fact]
     public async Task GetResult_UnknownSession_ReturnsSessionNotFound()
     {
-        var (result, error) = await _service.GetResultAsync(Guid.NewGuid(), Guid.NewGuid());
+        var (result, error) = await service.GetResultAsync(Guid.NewGuid(), Guid.NewGuid());
 
         Assert.Null(result);
         Assert.Equal(MathGameError.SessionNotFound, error);
@@ -523,7 +524,7 @@ public class MathGameServiceTests : IDisposable
     {
         var (sessionId, _) = StartSession(questionCount: 3);
 
-        var (result, error) = await _service.GetResultAsync(sessionId, Guid.NewGuid());
+        var (result, error) = await service.GetResultAsync(sessionId, Guid.NewGuid());
 
         Assert.Null(result);
         Assert.Equal(MathGameError.PlayerNotFound, error);
@@ -535,7 +536,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3);
         PlayRound(sessionId, playerId, questionCount: 1, answerCorrectly: true);
 
-        var (result, error) = await _service.GetResultAsync(sessionId, playerId);
+        var (result, error) = await service.GetResultAsync(sessionId, playerId);
 
         Assert.Null(result);
         Assert.Equal(MathGameError.RoundNotFinished, error);
@@ -547,7 +548,7 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3);
         PlayRound(sessionId, playerId, questionCount: 3, answerCorrectly: true);
 
-        var (result, error) = await _service.GetResultAsync(sessionId, playerId);
+        var (result, error) = await service.GetResultAsync(sessionId, playerId);
 
         Assert.Equal(MathGameError.None, error);
         Assert.NotNull(result);
@@ -558,13 +559,13 @@ public class MathGameServiceTests : IDisposable
         Assert.True(result.TotalPoints > 0);
     }
 
-    [Fact]
+        [Fact]
     public async Task GetResult_AllAnswersWrong_ShowsZeroScore()
     {
         var (sessionId, playerId) = StartSession(questionCount: 3);
         PlayRound(sessionId, playerId, questionCount: 3, answerCorrectly: false);
 
-        var (result, error) = await _service.GetResultAsync(sessionId, playerId);
+        var (result, error) = await service.GetResultAsync(sessionId, playerId);
 
         Assert.Equal(MathGameError.None, error);
         Assert.NotNull(result);
@@ -577,15 +578,17 @@ public class MathGameServiceTests : IDisposable
     [Fact]
     public async Task GetResult_GuestPlayer_IsNotSavedToDatabase()
     {
+        int resultsBefore = db.GameResults.Count();
+        int statsBefore = db.UserStats.Count();
         var (sessionId, playerId) = StartSession(questionCount: 3, userId: null);
         PlayRound(sessionId, playerId, questionCount: 3, answerCorrectly: true);
 
-        var (result, _) = await _service.GetResultAsync(sessionId, playerId);
+        var (result, _) = await service.GetResultAsync(sessionId, playerId);
 
         Assert.NotNull(result);
         Assert.False(result.Saved);
-        Assert.Equal(0, _db.GameResults.Count());
-        Assert.Equal(0, _db.UserStats.Count());
+        Assert.Equal(resultsBefore, db.GameResults.Count());
+        Assert.Equal(statsBefore, db.UserStats.Count());
     }
 
     [Fact]
@@ -595,16 +598,15 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3, userId: user.Id);
         PlayRound(sessionId, playerId, questionCount: 3, answerCorrectly: true);
 
-        var (result, error) = await _service.GetResultAsync(sessionId, playerId);
+        var (result, error) = await service.GetResultAsync(sessionId, playerId);
 
         Assert.Equal(MathGameError.None, error);
         Assert.NotNull(result);
         Assert.True(result.Saved);
-        Assert.Equal(1, _db.GameResults.Count());
-        Assert.Equal(1, _db.Categories.Count());
+        Assert.Equal(1, db.GameResults.Count(r => r.UserId == user.Id));
+        Assert.Equal(1, db.Categories.Count(c => c.CategoryName == MathQuestionRules.CategoryName));
 
-        AppCategory category = _db.Categories.First();
-        Assert.Equal(MathQuestionRules.CategoryName, category.CategoryName);
+        AppCategory category = db.Categories.First(c => c.CategoryName == MathQuestionRules.CategoryName);
 
         AppUserStats stats = GetStats(user.Id, category.Id);
         Assert.Equal(1, stats.GamesPlayed);
@@ -621,11 +623,11 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 3, userId: user.Id);
         PlayRound(sessionId, playerId, questionCount: 3, answerCorrectly: true);
 
-        await _service.GetResultAsync(sessionId, playerId);
-        await _service.GetResultAsync(sessionId, playerId);
+        await service.GetResultAsync(sessionId, playerId);
+        await service.GetResultAsync(sessionId, playerId);
 
-        Assert.Equal(1, _db.GameResults.Count());
-        Assert.Equal(1, _db.UserStats.First().GamesPlayed);
+        Assert.Equal(1, db.GameResults.Count(r => r.UserId == user.Id));
+        Assert.Equal(1, db.UserStats.First(s => s.UserId == user.Id).GamesPlayed);
     }
 
     [Theory]
@@ -638,9 +640,9 @@ public class MathGameServiceTests : IDisposable
         var (sessionId, playerId) = StartSession(questionCount: 2, questionType: type, userId: user.Id);
         PlayRound(sessionId, playerId, questionCount: 2, answerCorrectly: true);
 
-        await _service.GetResultAsync(sessionId, playerId);
+        await service.GetResultAsync(sessionId, playerId);
 
-        AppGameResults saved = _db.GameResults.First();
+        AppGameResults saved = db.GameResults.First(r => r.UserId == user.Id);
         Assert.Equal(expected, saved.Difficulty);
     }
 }
