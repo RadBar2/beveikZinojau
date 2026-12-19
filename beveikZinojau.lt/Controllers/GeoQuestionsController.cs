@@ -1,251 +1,107 @@
-using beveikZinojau.lt.Models;
+using System.Security.Claims;
+using beveikZinojau.lt.Exceptions;
+using beveikZinojau.lt.Services.Geography.GeoGameEnum;
+using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
+using beveikZinojau.lt.Services.Geography.GeoGameModels;
+using beveikZinojau.lt.Services.Geography.GeoGameRecords;
+using beveikZinojau.lt.Services.ServiceHelpers;
 using Microsoft.AspNetCore.Mvc;
-using System.Text.Json;
-using Microsoft.Extensions.Caching.Memory;
 
-namespace beveikZinojau.lt.Controllers
+namespace beveikZinojau.lt.Controllers;
+
+[ApiController, Route("api/geoquestions")]
+public class GeoQuestionsController : ControllerBase
 {
-    [ApiController]
-    [Route("api/geoquestions")]
-    public class GeoQuestionsController : ControllerBase
+    private readonly IGeoSessionService _sessionService;
+    private readonly IGeoQuestionService _questionService;
+    private readonly IGeoAnswerService _answerService;
+    private readonly IGeoResultService _resultService;
+
+    public GeoQuestionsController(
+        IGeoSessionService sessionService,
+        IGeoQuestionService questionService,
+        IGeoAnswerService answerService,
+        IGeoResultService resultService)
     {
-        private readonly IMemoryCache cache;
+        _sessionService = sessionService;
+        _questionService = questionService;
+        _answerService = answerService;
+        _resultService = resultService;
+    }
 
-        public GeoQuestionsController(IMemoryCache cache)
+    [HttpPost("session")]
+    public IActionResult StartSession(
+[FromBody] GeoSessionCreateRequest request)
+    {
+
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var (session, error) = _sessionService.CreateSession(request, userId);
+
+        if (session is null)
+            return BadRequest(error);
+
+        return Ok(session);
+    }
+
+    [HttpPost("session/{sessionId:guid}/questions")]
+    public async Task<IActionResult> GetQuestion(Guid sessionId)
+    {
+        try
         {
-            this.cache = cache;
+            var (question, sessionMissing) =
+                await _questionService.GetQuestionAsync(sessionId);
+
+            if (sessionMissing)
+                return NotFound("Session not found or expired.");
+
+            if (question is null)
+                return Conflict("Round finished or no unused questions remain.");
+
+            return Ok(question);
         }
-
-        [HttpGet]
-        public IActionResult GetQuestion([FromQuery] string type = "capital")
+        catch (InvalidGameDataException ex)
         {
-            if (type != "capital" && type != "flag" && type != "map" && type != "outline" && type != "neighbour")
-            {
-                return BadRequest("Unknown question type.");
-            }
-
-            List<Country> countries = LoadCountries();
-
-            List<Country> eligibleCountries;
-
-            if (type == "capital")
-            {
-                eligibleCountries = countries.Where(country => !string.IsNullOrWhiteSpace(country.Capital)).ToList();
-            }
-            else if (type == "neighbour")
-            {
-                eligibleCountries = countries.Where(country => country.Neighbours.Count > 0).ToList();
-            }
-            else
-            {
-                eligibleCountries = countries;
-            }
-
-            if (eligibleCountries.Count == 0)
-            {
-                return NotFound("No eligible countries found.");
-            }
-
-            Country selectedCountry = eligibleCountries[Random.Shared.Next(eligibleCountries.Count)];
-
-            List<Country> optionCountries;
-
-            if (type == "capital")
-            {
-                optionCountries = eligibleCountries;
-            }
-            else
-            {
-                optionCountries = countries;
-            }
-
-            List<Country> candidates = optionCountries.Where(country => country.Iso2 != selectedCountry.Iso2).ToList();
-
-            List<Country> sameContinent = candidates.Where(country => country.Continent == selectedCountry.Continent).ToList();
-
-            List<Country> sameRegion = candidates.Where(country => country.Region == selectedCountry.Region).ToList();
-
-            string correctAnswer;
-
-            if (type == "capital")
-            {
-                correctAnswer = selectedCountry.Capital!.Trim();
-            }
-            else if (type == "neighbour")
-            {
-                correctAnswer = selectedCountry.Neighbours[Random.Shared.Next(selectedCountry.Neighbours.Count)];
-            }
-            else
-            {
-                correctAnswer = selectedCountry.Name.Trim();
-            }
-
-            List<string> answers = new() { correctAnswer };
-
-            if (type == "neighbour")
-            {
-                AddNeighbourOptions(answers, sameRegion, sameContinent, candidates, selectedCountry);
-            }
-            else
-            {
-                AddAnswerOptions(answers, sameRegion, type);
-            }
-
-            if (answers.Count < 4)
-            {
-                return BadRequest("Not enough distinct answer options.");
-            }
-
-            string[] options = answers.ToArray();
-            Random.Shared.Shuffle(options);
-
-            Guid questionId = Guid.NewGuid();
-
-            StoredGeoQuestion storedQuestion = new()
-            {
-                Options = options,
-                CorrectOptionIndex = Array.IndexOf(options, correctAnswer)
-            };
-
-            cache.Set(
-                $"geo-question:{questionId}",
-                storedQuestion,
-                TimeSpan.FromMinutes(30)
+            Console.WriteLine($"Error occurred while fetching question: {ex.Message}");
+            return StatusCode(
+                StatusCodes.Status404NotFound,
+                "Game data is not found."
             );
-
-
-            string text;
-            string? imageUrl;
-
-            if (type == "capital")
-            {
-                text = $"What is the capital of {selectedCountry.Name}?";
-                imageUrl = null;
-            }
-            else if (type == "flag")
-            {
-                text = "Which country does this flag belong to?";
-                imageUrl = selectedCountry.Flag;
-            }
-            else if (type == "map")
-            {
-                text = "Which country is highlighted on the map?";
-                imageUrl = selectedCountry.Map;
-            }
-            else if (type == "outline")
-            {
-                text = "Which country does this outline show?";
-                imageUrl = selectedCountry.Outline;
-            }
-            else
-            {
-                text = $"Which of these countries shares a land border with {selectedCountry.Name}?";
-                imageUrl = null;
-            }
-
-            return Ok(new
-            {
-                QuestionId = questionId,
-                Text = text,
-                ImageUrl = imageUrl,
-                Options = options
-            });
         }
-
-        [HttpPost("answer")]
-        public IActionResult CheckAnswer([FromBody] GeoAnswerRequest request)
+        catch (Exception ex)
         {
-            string key = $"geo-question:{request.QuestionId}";
-
-            if (!cache.TryGetValue<StoredGeoQuestion>(key, out var question) || question == null)
-            {
-                return NotFound("Question not found or expired.");
-            }
-
-            if (request.SelectedOptionIndex == null)
-            {
-                return BadRequest("Select an answer option.");
-            }
-
-            int selectedIndex = request.SelectedOptionIndex.Value;
-
-            if (selectedIndex < 0 || selectedIndex >= question.Options.Length)
-            {
-                return BadRequest("Invalid answer option.");
-            }
-
-            bool isCorrect = selectedIndex == question.CorrectOptionIndex;
-
-            return Ok(new
-            {
-                IsCorrect = isCorrect
-            });
+            Console.WriteLine($"Unexpected error occurred while fetching question: {ex.Message}");
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                "An unexpected error occurred."
+            );
         }
+    }
 
-        private void AddAnswerOptions(List<string> answers, List<Country> candidates, string type)
+    [HttpPost("session/{sessionId:guid}/answer")]
+    public IActionResult CheckAnswer(
+Guid sessionId,
+[FromBody] GeoAnswerRequest request)
+    {
+        var (answer, error) = _answerService.CheckAnswer(sessionId, request);
+
+        IActionResult? mapped = error switch
         {
-            Country[] shuffledCandidates = candidates.ToArray();
-            Random.Shared.Shuffle(shuffledCandidates);
+            GeoGameError.MissingAnswer => BadRequest("Select an answer."),
+            GeoGameError.InvalidOption => BadRequest("Invalid option."),
+            _ => GameErrorMapper.ToResult(error)
+        };
 
-            foreach (Country candidate in shuffledCandidates)
-            {
-                if (answers.Count >= 4)
-                {
-                    return;
-                }
+        return mapped ?? Ok(answer);
+    }
 
-                string option;
 
-                if (type == "capital")
-                {
-                    option = candidate.Capital!.Trim();
-                }
-                else
-                {
-                    option = candidate.Name.Trim();
-                }
+    [HttpGet("session/{sessionId:guid}/result")]
+    public async Task<IActionResult> GetResult(
+Guid sessionId,
+[FromQuery] Guid playerId)
+    {
+        var (result, error) = await _resultService.GetResultAsync(sessionId, playerId);
 
-                if (!answers.Contains(option, StringComparer.OrdinalIgnoreCase))
-                {
-                    answers.Add(option);
-                }
-            }
-        }
-
-        private void AddNeighbourOptions(List<string> answers, List<Country> sameRegion, List<Country> sameContinent, List<Country> candidates, Country selectedCountry)
-        {
-            List<Country> nonNeighboursRegional = sameRegion.Where(country => !selectedCountry.Neighbours.Contains(country.Name, StringComparer.OrdinalIgnoreCase)).ToList();
-
-            AddAnswerOptions(answers, nonNeighboursRegional, "neighbour");
-
-            if (answers.Count < 4)
-            {
-                List<Country> nonNeighboursContinental = sameContinent.Where(country => !selectedCountry.Neighbours.Contains(country.Name, StringComparer.OrdinalIgnoreCase)).ToList();
-
-                AddAnswerOptions(answers, nonNeighboursContinental, "neighbour");
-
-                if (answers.Count < 4)
-                {
-                    List<Country> nonNeighboursGlobal = candidates.Where(country => !selectedCountry.Neighbours.Contains(country.Name, StringComparer.OrdinalIgnoreCase)).ToList();
-
-                    AddAnswerOptions(answers, nonNeighboursGlobal, "neighbour");
-                }
-            }
-
-        }
-
-        private List<Country> LoadCountries()
-        {
-            string projectFolder = Directory.GetCurrentDirectory();
-            string filePath = Path.Combine(projectFolder, "Data", "Geography", "countries.json");
-            using FileStream stream = System.IO.File.OpenRead(filePath);
-
-            JsonSerializerOptions options = new();
-            options.PropertyNameCaseInsensitive = true;
-
-            List<Country>? countries = JsonSerializer.Deserialize<List<Country>>(stream, options);
-
-            return countries ?? new List<Country>();
-        }
+        return GameErrorMapper.ToResult(error) ?? Ok(result);
     }
 }

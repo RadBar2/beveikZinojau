@@ -1,110 +1,68 @@
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
 using System.Runtime.CompilerServices;
 using beveikZinojau.lt.Data;
+using beveikZinojau.lt.Services.ServiceHelpers.Authentication;
+using beveikZinojau.lt.Services.ServiceInterfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 
-namespace beveikZinojau.lt.Controllers
+
+namespace beveikZinojau.lt.Controllers;
+
+
+
+[ApiController, Route("api")]
+public class AuthController : ControllerBase
 {
-    public class RegisterRequest
+
+    private IAuthService _authenticationService;
+
+
+    public AuthController(IAuthService service)
     {
-        public string Username { get; set; }
-        public string Email { get; set; }
-        public string Password { get; set; }
+        _authenticationService = service;
     }
 
-    public class LoginRequest
-    {
-        public string Username { get; set; }
-        public string Password { get; set; }
-    }
-
-    public class AuthResponse
-    {
-        public bool Success { get; set; }
-        public string Message { get; set; }
-        public string? Username { get; set; }
-    }
-
-    public class StoredUser
-    {
-        public string Username { get; set; }
-        public string Email { get; set; }
-        public string Password { get; set; }
-    }
-
-    [ApiController]
-    [Route("api")]
-    public class AuthController : ControllerBase
+    [HttpPost("register")]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
 
-        private readonly UserManager<AppUser> _userManager;
-
-
-        public AuthController(UserManager<AppUser> userManager)
+        var result = await _authenticationService.Register(request);
+        if (result.Success == false)
         {
-            _userManager = userManager;
+            return BadRequest(result);
+        }
+        else
+        {
+            return Ok(result);
         }
 
-        [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request)
+    {
+        var result = await _authenticationService.Login(request);
+        if (result.Success == false)
         {
-
-            if (string.IsNullOrWhiteSpace(request.Username))
-            {
-                return BadRequest(new AuthResponse { Success = false, Message = "Username is required." });
-            }
-            if (string.IsNullOrWhiteSpace(request.Email))
-            {
-                return BadRequest(new AuthResponse { Success = false, Message = "Email is required." });
-            }
-            if (string.IsNullOrWhiteSpace(request.Password))
-            {
-                return BadRequest(new AuthResponse { Success = false, Message = "Password is required." });
-            }
-
-            if (_userManager.FindByNameAsync(request.Username).Result != null)//Check for lower/upper case not needed
-            {
-
-                return BadRequest(new AuthResponse { Success = false, Message = "Username already exists." });
-            }
-
-            var newUser = new AppUser
-            {
-                UserName = request.Username,
-                Email = request.Email
-            };
-            IdentityResult result = await _userManager.CreateAsync(newUser, request.Password);
-            if (!result.Succeeded)
-            {
-                string errors = string.Join("; ", result.Errors.Select(e => e.Description));
-                return BadRequest(new AuthResponse { Success = false, Message = errors });
-            }
-            return Ok(new AuthResponse
-            {
-                Success = true,
-                Message = "User registered successfully.",
-                Username = newUser.UserName
-            });
-
+            return Unauthorized(result);
         }
-
-        [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginRequest request)
+        else
         {
-            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
-                return Unauthorized(new AuthResponse { Success = false, Message = "Invalid username or password" });
-
-            AppUser user = await _userManager.FindByNameAsync(request.Username);
-
-            if (user == null || !await _userManager.CheckPasswordAsync(user, request.Password))
-                return Unauthorized(new AuthResponse { Success = false, Message = "Invalid username or password" });
-
-            return Ok(new AuthResponse
-            {
-                Success = true,
-                Message = "Login successful",
-                Username = user.UserName
-            });
+            return Ok(result);
         }
+    }
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        await _authenticationService.Logout();
+        return Ok();
+
+    }
+
+    [Authorize, HttpGet("me")]
+    public IActionResult Me()
+    {
+        return Ok(new { username = User.Identity!.Name });
     }
 }

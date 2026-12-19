@@ -375,20 +375,676 @@
   cursor: pointer;
 }
 
+/*Leaderbord*/
 .leaderboard {
   text-align: center;
   max-width: 600px;
   margin: 80px auto 20px;
+
 
 }
 
 .leaderboard-table {
   text-align: center;
 
+  width: 80%;
+
+  border: 3px solid #BF567D;
+  border-radius: 15px;
+  overflow: hidden;
+  border-collapse: separate;
+  border-spacing: 0;
   margin: 0 auto;
-  border-collapse: collapse;
+
+}
+
+h2 {
+  color: #734652;
+}
+
+td {
+  padding: 10px;
+  text-align: left;
+  color: #333333;
+}
+
+th {
+  padding: 10px;
+  text-align: left;
+  background-color: #BF567D;
+  color: white;
+}
+
+tr:nth-child(odd) {
+  background-color: #eecfdd;
+}
+
+/*User page*/
+.user-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 60px 50px;
+
+  text-align: center;
+}
+
+.user-page h1 {
+  margin: 0;
+
+  font-size: 48px;
+  color: var(--ferra);
+}
+
+.user-page-subtitle {
+  margin: 15px 0 40px;
+
+  font-size: 18px;
+  color: var(--dark-gray);
+}
+
+.user-page-empty {
+  color: var(--dark-gray);
+}
+
+.stats-table {
+  width: 100%;
+
+  border: 3px solid var(--mulberry);
+  border-radius: 15px;
+  overflow: hidden;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  background-color: var(--white);
+}
+
+.stats-table th,
+.stats-table td {
+  text-align: center;
+}
+
+.stats-table th:first-child,
+.stats-table td:first-child {
+  text-align: left;
+}
+
+
+.stats-table tfoot th {
+  background-color: var(--maverick);
+  color: var(--ferra);
+}
+
+.user-page-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+
+  margin-top: 40px;
+}
+
+.user-page-buttons button {
+  padding: 10px 25px;
+
+  border: 2px solid var(--mulberry);
+  border-radius: 20px;
+
+  background-color: var(--mulberry);
+  color: var(--white);
+
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.user-page-buttons button:hover {
+  background-color: var(--ferra);
+  border-color: var(--ferra);
+}
+
+.user-page-buttons .back-button {
+  background-color: var(--white);
+  color: var(--ferra);
+  border-color: var(--bloom);
+}
+
+.user-page-buttons .back-button:hover {
+  background-color: var(--maverick);
+  border-color: var(--mulberry);
 }
 
 .join-room button:hover {
   background-color: var(--ferra);
+}
+
+
+.game-room {
+  min-height: 100vh;
+  padding: 50px 20px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  background-color: var(--background);
+  text-align: center;
+}
+
+.game-room>h2 {
+  margin-bottom: 30px;
+
+  color: var(--ferra);
+  font-size: 32px;
+}
+
+.history-setting {
+  width: min(100%, 360px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  color: var(--ferra);
+}
+
+.history-setting input,
+.history-setting select {
+  min-width: 180px;
+  padding: 8px;
+  border: 1px solid var(--bloom);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--dark-gray);
+}
+
+.history-setup-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.history-setup-buttons button,
+.history-game > button,
+.history-question > button,
+.history-result > button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mulberry);
+  color: var(--white);
+  cursor: pointer;
+}
+
+.history-setup-buttons button:disabled,
+.history-question button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.history-game {
+  min-height: 100vh;
+  padding: 32px 20px 56px;
+  background: var(--background);
+}
+
+.history-question,
+.history-result {
+  width: min(100%, 760px);
+  margin: 20px auto 0;
+  padding: 24px;
+  border: 2px solid var(--bloom);
+  border-radius: 15px;
+  background: var(--white);
+  text-align: center;
+}
+
+.history-question h2,
+.history-result h2 {
+  color: var(--ferra);
+}
+
+.history-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 24px 0;
+  list-style: none;
+}
+
+.history-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--bloom);
+  border-radius: 10px;
+  background: var(--background);
+  text-align: left;
+}
+
+.history-card-number {
+  color: var(--mulberry);
+  font-weight: bold;
+}
+
+.history-card-title {
+  flex: 1;
+}
+
+.history-card-date {
+  color: var(--ferra);
+  font-weight: bold;
+}
+
+.history-card-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.history-card-controls button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bloom);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--ferra);
+  cursor: pointer;
+}
+
+.history-card-correct {
+  border-color: #3b8c5a;
+  background: #e9f5ed;
+}
+
+.history-card-wrong {
+  border-color: #bf567d;
+  background: #f9eaf0;
+}
+
+.history-error {
+  width: min(100%, 760px);
+  margin: 20px auto;
+  color: #a32626;
+  overflow-wrap: anywhere;
+}
+
+
+.room-code {
+  width: 100%;
+  max-width: 500px;
+
+  padding: 25px;
+  margin-bottom: 35px;
+
+  background-color: var(--white);
+  border: 2px solid var(--bloom);
+  border-radius: 15px;
+}
+
+.room-code p {
+  margin: 0 0 5px;
+
+  color: var(--ferra);
+  font-size: 16px;
+}
+
+.room-code h1 {
+  margin: 0;
+
+  color: var(--mulberry);
+  font-size: 48px;
+  letter-spacing: 6px;
+}
+
+
+.room-players {
+  width: 100%;
+  max-width: 500px;
+
+  margin-bottom: 30px;
+}
+
+.room-players h2 {
+  margin-bottom: 15px;
+
+  color: var(--ferra);
+}
+
+.player {
+  padding: 15px 20px;
+  margin-bottom: 10px;
+
+  background-color: var(--white);
+  border: 2px solid var(--bloom);
+  border-radius: 10px;
+
+  font-size: 18px;
+  text-align: left;
+}
+
+
+.start-game-button {
+  padding: 14px 35px;
+
+  background-color: var(--mulberry);
+  color: var(--white);
+
+  border: none;
+  border-radius: 10px;
+
+  font-size: 18px;
+  font-weight: bold;
+
+  cursor: pointer;
+}
+
+.start-game-button:hover {
+  background-color: var(--ferra);
+}
+
+
+/* ACCENTUATION GAME */
+
+.acc-game-container {
+  min-height: 100vh;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: var(--background);
+}
+
+.acc-top-bar {
+  width: 100%;
+  max-width: 750px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.acc-back-btn {
+  padding: 10px 20px;
+  background-color: var(--white);
+  color: var(--ferra);
+  border: 2px solid var(--bloom);
+  border-radius: 10px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.acc-back-btn:hover {
+  background-color: var(--maverick);
+  border-color: var(--mulberry);
+}
+
+.acc-stats-bar {
+  display: flex;
+  gap: 20px;
+  font-weight: bold;
+  color: var(--ferra);
+  background-color: var(--white);
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 2px solid var(--bloom);
+}
+
+.acc-card {
+  width: 100%;
+  max-width: 950px;
+  padding: 45px 35px;
+  background-color: var(--white);
+  border: 2px solid var(--bloom);
+  border-radius: 20px;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(115, 70, 82, 0.08);
+}
+
+.acc-instruction {
+  color: var(--dark-gray);
+  font-size: 16px;
+  margin-bottom: 35px;
+}
+
+.acc-word {
+  display: flex;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 25px 0;
+  user-select: none;
+  width: 100%;
+}
+
+.acc-letter {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 0 1 48px;
+  min-width: 24px;
+  height: 60px;
+  padding: 0 4px;
+  font-size: clamp(22px, 3.5vw, 40px);
+  font-weight: bold;
+  color: var(--ferra);
+  background-color: var(--background);
+  border: 2px solid var(--maverick);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.acc-letter:hover {
+  border-color: var(--mulberry);
+  transform: translateY(-2px);
+}
+
+.acc-letter-selected {
+  border-color: var(--mulberry);
+  background-color: #f9ebf0;
+  color: var(--mulberry);
+}
+
+/* Green: right letter & right accent */
+.acc-letter-correct {
+  background-color: #d4edda;
+  border-color: #28a745;
+  color: #155724;
+}
+
+/* Yellow: right letter, wrong accent */
+.acc-letter-halfcorrect {
+  background-color: #fff3cd;
+  border-color: #ffc107;
+  color: #856404;
+}
+
+/* Red: wrong letter */
+.acc-letter-incorrect {
+  background-color: #f8d7da;
+  border-color: #dc3545;
+  color: #721c24;
+}
+
+.acc-explanation {
+  font-size: 18px;
+  color: var(--ferra);
+  font-style: italic;
+  min-height: 28px;
+  margin-bottom: 20px;
+}
+
+.acc-rule-box {
+  margin: 25px auto;
+  padding: 20px;
+  background-color: #fdf6f9;
+  border-left: 5px solid var(--mulberry);
+  border-radius: 8px;
+  text-align: left;
+  color: var(--dark-gray);
+}
+
+.acc-rule-box h4 {
+  margin: 0 0 8px 0;
+  color: var(--ferra);
+}
+
+.acc-rule-box p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.acc-actions {
+  margin-top: 30px;
+}
+
+.acc-actions .start-game-button:disabled {
+  background-color: var(--maverick);
+  cursor: not-allowed;
+}
+
+.acc-room-settings {
+  width: 100%;
+  max-width: 500px;
+  background-color: var(--white);
+  border: 2px solid var(--bloom);
+  border-radius: 15px;
+  padding: 25px;
+  margin-bottom: 25px;
+}
+
+.acc-room-settings input[type="number"] {
+  width: 100px;
+  padding: 8px 12px;
+  font-size: 16px;
+  border: 2px solid var(--bloom);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.acc-level-checkboxes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-top: 10px;
+}
+
+.acc-level-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background-color: var(--background);
+  border: 1px solid var(--bloom);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.acc-room-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 15px;
+}
+
+.acc-error {
+  color: #dc3545;
+  font-weight: bold;
+}
+
+
+
+/* GEOGRAPHY GAME */
+
+.geo-question-text {
+  margin-top: 0;
+  margin-bottom: 25px;
+  font-size: 28px;
+  color: var(--ferra);
+}
+
+.geo-image-wrapper {
+  margin: 0 auto 30px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.geo-question-image {
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 12px;
+  border: 2px solid var(--maverick);
+  object-fit: contain;
+  background-color: var(--background);
+  padding: 8px;
+}
+
+.geo-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin: 20px 0;
+}
+
+@media (max-width: 600px) {
+  .geo-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.geo-option-btn {
+  padding: 18px 20px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ferra);
+  background-color: var(--background);
+  border: 2px solid var(--bloom);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.geo-option-btn:hover:not(:disabled) {
+  border-color: var(--mulberry);
+  background-color: #f9ebf0;
+  transform: translateY(-2px);
+}
+
+.geo-option-btn:disabled {
+  cursor: default;
+}
+
+.geo-option-correct {
+  background-color: #d4edda !important;
+  border-color: #28a745 !important;
+  color: #155724 !important;
+}
+
+.geo-option-incorrect {
+  background-color: #f8d7da !important;
+  border-color: #dc3545 !important;
+  color: #721c24 !important;
+}
+
+.geo-feedback {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid var(--light-gray);
+}
+
+.geo-status-correct {
+  font-size: 18px;
+  font-weight: bold;
+  color: #155724;
+  margin-bottom: 20px;
+}
+
+.geo-status-wrong {
+  font-size: 18px;
+  font-weight: bold;
+  color: #721c24;
+  margin-bottom: 20px;
 }

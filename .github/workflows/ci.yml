@@ -1,0 +1,115 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '20'
+
+jobs:
+  backend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore beveikZinojau.lt/beveikZinojau.lt.csproj
+
+      - name: Build
+        run: dotnet build beveikZinojau.lt/beveikZinojau.lt.csproj --no-restore -c Release
+
+  backend-test:
+    needs: backend-build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: testdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DB_CONNECTION: Host=localhost;Port=5432;Database=testdb;Username=postgres
+      ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=testdb;Username=postgres
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Create appsettings.json from template
+        run: cp -n beveikZinojau.lt/appsettings.example.json beveikZinojau.lt/appsettings.json
+      
+      - name: Restores .NET tools
+        working-directory: beveikZinojau.lt
+        run: dotnet tool restore 
+
+      - name: Restore dependencies
+        run: dotnet restore beveikZinojau.Tests/beveikZinojau.Tests.csproj
+
+      - name: Build tests
+        run: dotnet build beveikZinojau.Tests/beveikZinojau.Tests.csproj --no-restore -c Release
+      
+      - name: Apply migrations to the database
+        working-directory: beveikZinojau.lt
+        run: dotnet ef database update --configuration Release --connection "$TEST_DB_CONNECTION"
+
+      - name: Run tests
+        run: >
+          dotnet test beveikZinojau.Tests/beveikZinojau.Tests.csproj
+          --no-build -c Release
+          --settings beveikZinojau.Tests/coverlet.runsettings
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: TestResults/**/coverage.cobertura.xml
+
+  frontend:
+    needs: backend-test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ClientApp
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: ClientApp/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run linter
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

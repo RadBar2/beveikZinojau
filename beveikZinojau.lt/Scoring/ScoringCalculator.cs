@@ -1,44 +1,40 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using beveikZinojau.lt.Models;
-using Microsoft.Extensions.Options;
+using System;
+using beveikZinojau.lt.Models.Enums;
+using beveikZinojau.lt.Models.Structs;
+using beveikZinojau.lt.Scoring.StatsAndScoringInterfaces;
 
-namespace beveikZinojau.lt.Scoring
+namespace beveikZinojau.lt.Scoring;
+
+public class ScoringCalculator : IScoringCalculator
 {
-    public class ScoringCalculator
+    private readonly ScoringConfig _config;
+
+    public ScoringCalculator(ScoringConfig config)
     {
-        private readonly ScoringConfig _config;
+        _config = config;
+    }
 
-        public ScoringCalculator(IOptions<ScoringConfig> config)
+    public int Calculate(bool isCorrect, DifficultyLevel difficulty, AnswerTiming timing)
+    {
+        if (!isCorrect || !timing.IsWithinLimit)
         {
-            _config = config.Value;
+            return 0;
         }
+        double speedMultiplier = 1 - (1 - _config.CorrectAnswerShare) * timing.Ratio;
 
-        public int Calculate(bool isCorrect, DifficultyLevel difficulty, double timeTaken, double timeLimit)
+        double points = _config.BasePoints * speedMultiplier * GetDifficultyMultiplier(difficulty);
+
+        return (int)System.Math.Round(points);
+    }
+
+    public double GetDifficultyMultiplier(DifficultyLevel difficulty)
+    {
+        return difficulty switch
         {
-            if (!isCorrect || timeLimit <= 0 || timeTaken > timeLimit)
-            {
-                return 0;
-            }
-
-            double timeRatio = Math.Max(0, timeTaken) / timeLimit;
-            double speedMultiplier = 1 - (1 - _config.CorrectAnswerShare) * timeRatio;
-
-            double points = _config.BasePoints * speedMultiplier * GetDifficultyMultiplier(difficulty);
-
-            return (int)Math.Round(points);
-        }
-
-        public double GetDifficultyMultiplier(DifficultyLevel difficulty)
-        {
-            return difficulty switch
-            {
-                DifficultyLevel.Easy => _config.EasyMultiplier,
-                DifficultyLevel.Medium => _config.MediumMultiplier,
-                DifficultyLevel.Hard => _config.HardMultiplier,
-                _ => throw new ArgumentOutOfRangeException(nameof(difficulty), difficulty, null)
-            };
-        }
+            DifficultyLevel.Easy => _config.EasyMultiplier,
+            DifficultyLevel.Medium => _config.MediumMultiplier,
+            DifficultyLevel.Hard => _config.HardMultiplier,
+            _ => throw new ArgumentOutOfRangeException(nameof(difficulty), difficulty, null)
+        };
     }
 }
