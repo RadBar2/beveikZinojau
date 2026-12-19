@@ -228,42 +228,60 @@ export default function InRoundTyped({
   }, [roomCode, question, answer, busy, result, next]);
 
   return (
-    <main>
-      <button onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}>
-        {roomCode && !result ? "Išeiti iš žaidimo" : "Grįžti į kambarį"}
-      </button>
+    <main className="acc-game-container">
+      <div className="acc-top-bar">
+        <button
+          className="acc-back-btn"
+          onClick={roomCode && !result ? (onAbort ?? onBack) : onBack}
+        >
+          {roomCode && !result ? "← Išeiti iš žaidimo" : "← Grįžti į kambarį"}
+        </button>
+        {question && !result && (
+          <div className="acc-stats-bar">
+            <span>
+              Klausimas: {question.questionNumber}/{question.totalQuestions}
+            </span>
+            <span>Laikas: {secondsLeft} s</span>
+            {answer && <span>Taškai: {answer.totalPoints}</span>}
+          </div>
+        )}
+      </div>
 
-      {error && <p>Klaida: {error}</p>}
+      {error && <p className="acc-error">Klaida: {error}</p>}
 
       {result ? (
-        <>
-          <h2>
-            Teisingai: {result.correctAnswers}/{result.totalQuestions}
-          </h2>
-          <h3>Taškai: {result.totalPoints}</h3>
+        <div className="acc-card">
+          <h2>Žaidimas baigtas!</h2>
+          <p className="acc-result-score">
+            Teisingai:{" "}
+            <strong>
+              {result.correctAnswers} / {result.totalQuestions}
+            </strong>
+          </p>
+          <h3 className="acc-result-points">
+            Iš viso taškų: {result.totalPoints}
+          </h3>
           <p>🔥 Daugiausia teisingų atsakymų iš eilės: {result.bestStreak}</p>
           <p>
             {result.saved
               ? "Rezultatas išsaugotas tavo profilyje."
               : "Prisijunk, kad rezultatas būtų išsaugotas."}
           </p>
-        </>
+        <button className="start-game-button" onClick={onBack}>
+            Žaisti dar kartą
+          </button>
+        </div>
       ) : question ? (
-        <>
-          <h2>
-            {question.questionNumber}/{question.totalQuestions}
+        <div className="acc-card">
+          <h2 className="geo-question-text math-question-text">
+            {question.text}
           </h2>
-          <p>
-            Laiko liko: {secondsLeft} s
-            {answer && ` | Taškai: ${answer.totalPoints}`}
-          </p>
-          <h3>{question.text}</h3>
 
           {streak >= 3 && <p>🔥 {streak} teisingi atsakymai iš eilės!</p>}
-
-          <form onSubmit={submit}>
+        <form className="math-answer-form" onSubmit={submit}>
             <input
               ref={inputRef}
+              className="math-answer-input"
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -274,6 +292,7 @@ export default function InRoundTyped({
               autoComplete="off"
             />
             <button
+              className="start-game-button"
               type="submit"
               disabled={!!answer || busy || secondsLeft === 0 || !text.trim()}
             >
@@ -282,28 +301,44 @@ export default function InRoundTyped({
           </form>
 
           {!answer && secondsLeft === 0 && error && (
-            <button disabled={busy} onClick={() => void submitAnswer(true)}>
-              Bandyti dar kartą
-            </button>
+            <div className="acc-actions">
+              <button
+                className="start-game-button"
+                disabled={busy}
+                onClick={() => void submitAnswer(true)}
+              >
+                Bandyti dar kartą
+              </button>
+            </div>
           )}
 
           {answer && (
-            <>
-              <p>
-                {answer.isCorrect ? "Teisingai!" : "Neteisingai!"} +
-                {answer.pointsEarned} tšk.
+            <div className="geo-feedback">
+              <p
+                className={
+                  answer.isCorrect ? "geo-status-correct" : "geo-status-wrong"
+                }
+              >
+                {answer.isCorrect
+                  ? `Teisingai! (+${answer.pointsEarned} tšk.)`
+                  : `Neteisingai! Teisingas atsakymas: ${answer.correctAnswer}`}
               </p>
-              <p>Teisingas atsakymas: {answer.correctAnswer}</p>
               {roomCode && !error ? (
                 <p>Palauk, kol kiti atsakys...</p>
               ) : (
-                <button disabled={busy} onClick={next}>
-                  Toliau
+                <button
+                  className="start-game-button"
+                  disabled={busy}
+                  onClick={next}
+                >
+                  {question.questionNumber === question.totalQuestions
+                    ? "Rezultatai"
+                    : "Kitas klausimas"}
                 </button>
               )}
-            </>
+            </div>
           )}
-        </>
+        </div>
       ) : (
         <p>Kraunama...</p>
       )}
