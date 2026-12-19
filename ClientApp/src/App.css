@@ -1048,3 +1048,45 @@ tr:nth-child(odd) {
   color: #721c24;
   margin-bottom: 20px;
 }
+
+.math-question-text {
+  font-size: 36px;
+}
+
+.math-answer-form {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.math-answer-input {
+  width: 220px;
+  padding: 16px 20px;
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ferra);
+  background-color: var(--background);
+  border: 2px solid var(--bloom);
+  border-radius: 12px;
+}
+
+.math-answer-input:focus {
+  outline: none;
+  border-color: var(--mulberry);
+  background-color: #f9ebf0;
+}
+
+.math-answer-input:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.math-answer-form .start-game-button:disabled,
+.geo-feedback .start-game-button:disabled {
+  background-color: var(--maverick);
+  cursor: not-allowed;
+}
