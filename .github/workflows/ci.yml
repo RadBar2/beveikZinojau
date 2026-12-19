@@ -11,7 +11,25 @@ env:
   NODE_VERSION: '20'
 
 jobs:
+  backend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore beveikZinojau.lt/beveikZinojau.lt.csproj
+
+      - name: Build
+        run: dotnet build beveikZinojau.lt/beveikZinojau.lt.csproj --no-restore -c Release
+
   backend-test:
+    needs: backend-build
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -40,12 +58,20 @@ jobs:
 
       - name: Create appsettings.json from template
         run: cp -n beveikZinojau.lt/appsettings.example.json beveikZinojau.lt/appsettings.json
+      
+      - name: Restores .NET tools
+        working-directory: beveikZinojau.lt
+        run: dotnet tool restore 
 
       - name: Restore dependencies
         run: dotnet restore beveikZinojau.Tests/beveikZinojau.Tests.csproj
 
-      - name: Build
+      - name: Build tests
         run: dotnet build beveikZinojau.Tests/beveikZinojau.Tests.csproj --no-restore -c Release
+      
+      - name: Apply migrations to the database
+        working-directory: beveikZinojau.lt
+        run: dotnet ef database update --configuration Release --connection "$TEST_DB_CONNECTION"
 
       - name: Run tests
         run: >
