@@ -15,6 +15,8 @@ using beveikZinojau.lt.Services.Mathematics.MathGameInterfaces;
 using beveikZinojau.lt.Services.ServiceInterfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using Microsoft.AspNetCore.DataProtection;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -137,9 +139,67 @@ app.UseCors("AllowReactApp");
 
 app.UseAuthentication();
 
+// Authenticate cross-origin SignalR connections (e.g. Vercel -> Render) using a short-lived signed token
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/gamehub") &&
+        context.User.Identity?.IsAuthenticated != true)
+    {
+        string? token = context.Request.Query["access_token"].FirstOrDefault();
+        if (string.IsNullOrEmpty(token))
+        {
+            string? auth = context.Request.Headers.Authorization.FirstOrDefault();
+            if (auth is not null && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                token = auth["Bearer ".Length..].Trim();
+        }
+
+        if (!string.IsNullOrEmpty(token))
+        {
+            try
+            {
+                var protector = context.RequestServices
+                    .GetRequiredService<IDataProtectionProvider>()
+                    .CreateProtector("GameHub.Token")
+                    .ToTimeLimitedDataProtector();
+
+                string[] parts = protector.Unprotect(token).Split('\n', 2);
+                if (parts.Length == 2)
+                {
+                    var identity = new ClaimsIdentity(
+                    [
+                        new Claim(ClaimTypes.NameIdentifier, parts[0]),
+                        new Claim(ClaimTypes.Name, parts[1])
+                    ], "HubToken");
+                    context.User = new ClaimsPrincipal(identity);
+                }
+            }
+            catch
+            {
+                // Expired or invalid token -> stay unauthenticated
+            }
+        }
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGet("/api/hub-token", (HttpContext ctx, IDataProtectionProvider dp) =>
+{
+    string? userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    string? username = ctx.User.Identity?.Name;
+    if (ctx.User.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(username))
+        return Results.Ok(new { token = "" });
+
+    var protector = dp.CreateProtector("GameHub.Token").ToTimeLimitedDataProtector();
+    string token = protector.Protect($"{userId}\n{username}", TimeSpan.FromMinutes(10));
+    return Results.Ok(new { token });
+});
+
+app.MapHub<GameHub>("/gamehub");
 
 app.MapHub<GameHub>("/gamehub").RequireCors("AllowReactApp");
 
