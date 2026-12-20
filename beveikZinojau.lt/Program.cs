@@ -199,8 +199,6 @@ app.MapGet("/api/hub-token", (HttpContext ctx, IDataProtectionProvider dp) =>
     return Results.Ok(new { token });
 });
 
-app.MapHub<GameHub>("/gamehub");
-
 app.MapHub<GameHub>("/gamehub").RequireCors("AllowReactApp");
 
 app.Run();
