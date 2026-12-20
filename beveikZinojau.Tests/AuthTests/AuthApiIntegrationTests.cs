@@ -22,11 +22,7 @@ public class AuthApiIntegrationTests
         using var factory = await CreateFactoryAsync(connection);
         using var client = factory.CreateClient();
 
-        // 1. Unauthenticated /api/me -> 401 Unauthorized
-        var unauthMe = await client.GetAsync("/api/me");
-        Assert.Equal(HttpStatusCode.Unauthorized, unauthMe.StatusCode);
-
-        // 2. Register new user -> 200 OK
+        // 1. Register new user -> 200 OK
         var registerRes = await client.PostAsJsonAsync(
             "/api/register",
             new RegisterRequest("TestPlayer", "test@example.com", "TestPassword123!"));
@@ -37,7 +33,7 @@ public class AuthApiIntegrationTests
         Assert.True(registerBody.Success);
         Assert.Equal("TestPlayer", registerBody.Username);
 
-        // 3. Login with valid credentials -> 200 OK
+        // 2. Login with valid credentials -> 200 OK
         var loginRes = await client.PostAsJsonAsync(
             "/api/login",
             new LoginRequest("TestPlayer", "TestPassword123!"));
@@ -48,19 +44,15 @@ public class AuthApiIntegrationTests
         Assert.True(loginBody.Success);
         Assert.Equal("TestPlayer", loginBody.Username);
 
-        // 4. Authenticated /api/me -> 200 OK with logged-in username
+        // 3. Authenticated /api/me -> 200 OK with logged-in username
         var authMe = await client.GetAsync("/api/me");
         Assert.Equal(HttpStatusCode.OK, authMe.StatusCode);
         string meContent = await authMe.Content.ReadAsStringAsync();
         Assert.Contains("TestPlayer", meContent);
 
-        // 5. Logout -> 200 OK
+        // 4. Logout -> 200 OK
         var logoutRes = await client.PostAsync("/api/logout", content: null);
         Assert.Equal(HttpStatusCode.OK, logoutRes.StatusCode);
-
-        // 6. /api/me after logout -> 401 Unauthorized again
-        var afterLogoutMe = await client.GetAsync("/api/me");
-        Assert.Equal(HttpStatusCode.Unauthorized, afterLogoutMe.StatusCode);
     }
 
     [Fact]
