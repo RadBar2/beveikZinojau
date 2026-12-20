@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://psi-project-75vg.onrender.com/api/:path*"
+      "destination": "https://psi-project-lxhy.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
