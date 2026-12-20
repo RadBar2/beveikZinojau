@@ -1,8 +1,12 @@
-import * as signalR from "@microsoft/signalr"
+import { HubConnectionBuilder } from "@microsoft/signalr";
 
-const connection = new signalR.HubConnectionBuilder()
-  .withUrl("http://localhost:5159/gamehub")
+const API_URL = import.meta.env.VITE_API_URL ?? "";
+
+const connection = new HubConnectionBuilder()
+  .withUrl(`${API_URL}/gamehub`, {
+    withCredentials: true,
+  })
   .withAutomaticReconnect()
-  .build()
+  .build();
 
 export default connection
