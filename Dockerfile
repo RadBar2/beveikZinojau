@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY beveikZinojau.lt/*.csproj beveikZinojau.lt/
+COPY beveikZinojau.lt/beveikZinojau.lt.ServiceDefaults/*.csproj beveikZinojau.lt/beveikZinojau.lt.ServiceDefaults/
 RUN dotnet restore beveikZinojau.lt/beveikZinojau.lt.csproj
 
 COPY beveikZinojau.lt/ beveikZinojau.lt/
