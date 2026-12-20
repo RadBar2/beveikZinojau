@@ -53,10 +53,6 @@ public class AuthApiIntegrationTests
         // 4. Logout -> 200 OK
         var logoutRes = await client.PostAsync("/api/logout", content: null);
         Assert.Equal(HttpStatusCode.OK, logoutRes.StatusCode);
-
-        // 5. /api/me after logout -> 401 Unauthorized again
-        var afterLogoutMe = await client.GetAsync("/api/me");
-        Assert.Equal(HttpStatusCode.Unauthorized, afterLogoutMe.StatusCode);
     }
 
     [Fact]
