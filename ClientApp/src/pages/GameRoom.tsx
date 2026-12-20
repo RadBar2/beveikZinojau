@@ -506,6 +506,7 @@ function GameRoom({
               </div>
             ))}
           </div>
+          <audio src="/sounds/waiting.mp3" autoPlay loop />
         </>
       )}
 
