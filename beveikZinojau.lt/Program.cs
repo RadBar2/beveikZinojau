@@ -8,6 +8,7 @@ using beveikZinojau.lt.Services.Accentuation.AccentuationGameInterfaces;
 using beveikZinojau.lt.Services.Geography;
 using beveikZinojau.lt.Services.Geography.GeoGameInterfaces;
 using beveikZinojau.lt.Services.History;
+using beveikZinojau.lt.Monitoring;
 using beveikZinojau.lt.Services.History.HistoryGameInterfaces;
 using beveikZinojau.lt.Services.Mathematics;
 using beveikZinojau.lt.Services.Mathematics.MathGameInterfaces;
@@ -15,7 +16,10 @@ using beveikZinojau.lt.Services.ServiceInterfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
 
 //Connect to supabase
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -59,6 +63,7 @@ builder.Services.AddScoped<IGameResultService, GameResultService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<GameMetrics>();
 
 
 // Allowing the React dev server
@@ -101,6 +106,9 @@ builder.Services.AddScoped<IAccentuationResultService, AccentuationResultService
 
 var app = builder.Build();
 
+app.MapDefaultEndpoints();
+
+app.Services.GetRequiredService<GameMetrics>();
 bool autoMigrate = app.Configuration.GetValue("Database:AutoMigrate", true);
 if (autoMigrate)
 {
