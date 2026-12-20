@@ -141,7 +141,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.MapHub<GameHub>("/gamehub");
+app.MapHub<GameHub>("/gamehub").RequireCors("AllowReactApp");
 
 app.Run();
 
