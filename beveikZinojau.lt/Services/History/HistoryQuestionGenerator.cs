@@ -30,7 +30,7 @@ public sealed class HistoryQuestionGenerator : IHistoryQuestionGenerator
         // 2. Shuffle randomly, then prioritize "Pasaulis" over "Lietuva" on identical dates
         //    so if Pasaulis & Lietuva overlap on a date, the 2nd (Lietuva) date is excluded.
         var prioritized = filtered
-            .OrderBy(_ => Random.Shared.Next())
+            .OrderBy(_ => random.Next())
             .OrderBy(e => e.Scope.Equals("Pasaulis", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ToList();
 
