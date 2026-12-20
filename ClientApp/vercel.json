@@ -5,7 +5,7 @@
       "destination": "https://psi-project-lxhy.onrender.com/api/:path*"
     },
     {
-      "source": "/gamehub/:path*"
+      "source": "/gamehub/:path*",
       "destination": "https://psi-project-lxhy.onrender.com/api/:path*"
     },
     {
