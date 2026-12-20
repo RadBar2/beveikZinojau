@@ -60,9 +60,14 @@ public class AuthController : ControllerBase
 
     }
 
-    [Authorize, HttpGet("me")]
+    [AllowAnonymous, HttpGet("me")]
     public IActionResult Me()
     {
-        return Ok(new { username = User.Identity!.Name });
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            return Ok(new { authenticated = false, username = (string?)null });
+        }
+
+        return Ok(new { authenticated = true, username = User.Identity.Name });
     }
 }
